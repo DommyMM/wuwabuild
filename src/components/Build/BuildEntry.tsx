@@ -11,7 +11,7 @@ import { DecompressedEntry, getSetCounts, getHighestDmg, getHighestDmgBonus } fr
 import { BuildExpanded } from './BuildExpanded';
 import { StatSort, ActiveSort } from './BuildPageClient';
 
-const BuildOwnerSection: React.FC<{
+export const BuildOwnerSection: React.FC<{
     username?: string;
     uid?: string;
 }> = ({ username, uid }) => (
@@ -21,7 +21,7 @@ const BuildOwnerSection: React.FC<{
     </div>
 );
 
-const BuildCharacterSection: React.FC<{
+export const BuildCharacterSection: React.FC<{
     character: Character | null | undefined;
     elementClass: string;
 }> = ({ character, elementClass }) => (
