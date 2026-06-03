@@ -6,7 +6,7 @@ export async function GET() {
   const response = await renderOgCard({
     variant: 'leaderboard-overview',
     title: 'Leaderboards',
-    subtitle: 'Compare damage rankings, builds, and benchmark tracks',
+    subtitle: 'Compare Wuthering Waves rankings',
     chips: [],
   });
   response.headers.set('Content-Type', OG_CONTENT_TYPE);
