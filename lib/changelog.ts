@@ -26,7 +26,7 @@ export const CHANGELOG: ChangelogEntry[] = [
             },
             {
                 kind: 'improved',
-                text: 'Outros and off-field hits no longer keep buffs that end on swap',
+                text: 'Outros and off-field hits better logic',
             },
             {
                 kind: 'fixed',
@@ -52,7 +52,7 @@ export const CHANGELOG: ChangelogEntry[] = [
             },
             {
                 kind: 'improved',
-                text: 'Move breakdown slight UI improvements and hover tree logic',
+                text: 'Move breakdown slight UI improvements and hover tree',
             }
         ],
     },
