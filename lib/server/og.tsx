@@ -77,6 +77,13 @@ const FONT_URLS = {
   bold: new URL('./fonts/PlusJakartaSans-Bold.woff', import.meta.url),
   extrabold: new URL('./fonts/PlusJakartaSans-ExtraBold.woff', import.meta.url),
 };
+/** SemiBold CJK fallbacks, read only once a card's text needs that script */
+const CJK_FONT_URLS = {
+  'Noto Sans JP': new URL('./fonts/NotoSansJP-SemiBold.ttf', import.meta.url),
+  'Noto Sans KR': new URL('./fonts/NotoSansKR-SemiBold.ttf', import.meta.url),
+  'Noto Sans SC': new URL('./fonts/NotoSansSC-SemiBold.ttf', import.meta.url),
+};
+type CjkFamily = keyof typeof CJK_FONT_URLS;
 const CJK_RE = /[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\uac00-\ud7af]/u;
 const HANGUL_RE = /[\uac00-\ud7af]/u;
 const KANA_RE = /[\u3040-\u30ff]/u;
@@ -119,49 +126,40 @@ function loadFonts() {
   return fontsPromise;
 }
 
-const cjkFontCache = new Map<string, Promise<OgFont[]>>();
-
-function cjkFamiliesForText(text: string): string[] {
+function cjkFamiliesForText(text: string): CjkFamily[] {
   if (!CJK_RE.test(text)) return [];
-  const families = new Set<string>();
+  const families = new Set<CjkFamily>();
   if (KANA_RE.test(text)) families.add('Noto Sans JP');
   if (HANGUL_RE.test(text)) families.add('Noto Sans KR');
   if (HAN_RE.test(text)) families.add('Noto Sans SC');
   return [...families];
 }
 
-async function loadGoogleFontSubset(family: string, text: string): Promise<OgFont | null> {
-  try {
-    const cssUrl = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(family)}:wght@600&text=${encodeURIComponent(text)}`;
-    const css = await (
-      await fetch(cssUrl, {
-        headers: { 'User-Agent': 'Mozilla/5.0' },
-        signal: AbortSignal.timeout(2500),
-      })
-    ).text();
-    const match = css.match(/src:\s*url\(([^)]+)\)\s*format\('(opentype|truetype)'\)/);
-    if (!match) return null;
-    const res = await fetch(match[1], { signal: AbortSignal.timeout(2500) });
-    if (!res.ok) return null;
-    const data = await res.arrayBuffer();
-    if (data.byteLength === 0) return null;
-    return { name: family, data, weight: 600, style: 'normal' };
-  } catch {
-    return null;
+const cjkFontCache = new Map<CjkFamily, Promise<OgFont | null>>();
+function loadCjkFont(family: CjkFamily): Promise<OgFont | null> {
+  let promise = cjkFontCache.get(family);
+  if (!promise) {
+    promise = readFile(fileURLToPath(CJK_FONT_URLS[family]))
+      .then((data): OgFont => ({ name: family, data, weight: 600, style: 'normal' }))
+      .catch(() => null);
+    cjkFontCache.set(family, promise);
   }
+  return promise;
 }
 
-function loadCjkFonts(text: string | undefined): Promise<OgFont[]> {
-  if (!text) return Promise.resolve([]);
+const fontSetCache = new Map<string, Promise<OgFont[]>>();
+/** Jakarta plus the CJK families the text needs, one shared array per family set */
+function loadFontSet(text: string): Promise<OgFont[]> {
   const families = cjkFamiliesForText(text);
-  if (families.length === 0) return Promise.resolve([]);
-  const cacheKey = `${families.join('|')}:${text}`;
-  let promise = cjkFontCache.get(cacheKey);
+  const key = families.join('|');
+  let promise = fontSetCache.get(key);
   if (!promise) {
-    promise = Promise.all(families.map((family) => loadGoogleFontSubset(family, text))).then((fonts) =>
-      fonts.filter((font): font is OgFont => font !== null),
-    );
-    cjkFontCache.set(cacheKey, promise);
+    // Satori caches parsed fonts by array identity, so a shared array parses each multi-MB CJK font once per instance
+    promise = Promise.all([loadFonts(), Promise.all(families.map(loadCjkFont))]).then(([base, cjk]) => [
+      ...base,
+      ...cjk.filter((font): font is OgFont => font !== null),
+    ]);
+    fontSetCache.set(key, promise);
   }
   return promise;
 }
@@ -670,19 +668,17 @@ export async function renderOgCard(data: OgCardData): Promise<ImageResponse> {
   const cjkText = [data.detailLabel, data.secondaryLabel, ...rows.flatMap((row) => [row.label, row.sub])]
     .filter(Boolean)
     .join(' ');
-  const [fonts, cjkFonts, artSrc, secondaryArtSrc, rowArts] = await Promise.all([
-    loadFonts(),
-    loadCjkFonts(cjkText),
+  const [fonts, artSrc, secondaryArtSrc, rowArts] = await Promise.all([
+    loadFontSet(cjkText),
     fetchArt(data.artUrl),
     fetchArt(data.secondaryArtUrl),
     Promise.all(rows.map((row) => fetchArt(row.iconUrl))),
   ]);
-  const allFonts = [...fonts, ...cjkFonts];
   try {
-    return await build(data, artSrc, secondaryArtSrc, rowArts, allFonts);
+    return await build(data, artSrc, secondaryArtSrc, rowArts, fonts);
   } catch (error) {
     if (!artSrc) throw error;
-    return await build(data, null, secondaryArtSrc, rowArts, allFonts);
+    return await build(data, null, secondaryArtSrc, rowArts, fonts);
   }
 }
 
