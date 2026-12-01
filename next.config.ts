@@ -39,12 +39,6 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
-      {
-        source: '/:path((?!saves).*)',
-        has: [{ type: 'host', value: 'www.wuwabuilds.moe' }],
-        destination: 'https://wuwa.build/:path*',
-        permanent: true,
-      },
       // Singular spelling still gets typed and linked
       { source: '/leaderboard', destination: '/leaderboards', permanent: true },
       { source: '/leaderboard/:id', destination: '/leaderboards/:id', permanent: true },
