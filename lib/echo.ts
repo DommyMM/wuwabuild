@@ -1,7 +1,6 @@
 import { I18nString } from './character';
 import { CdnCheck, failedCdnChecks } from './cdnChecks';
 import { StatName } from './constants/statMappings';
-import { CDN_BASE } from './constants/cdn';
 
 export interface CDNFetter {
   id: number;
@@ -197,16 +196,6 @@ export const activeElementForPanel = (
   elementForSetId(panel.resolvedSetId) ?? echo?.elements[0] ?? null
 );
 
-const ENCORE_RESOURCE_BASE = 'https://api.encore.moe/resource/Data';
-
-const toImageUrl = (rawPath: string): string => {
-  if (!rawPath) return rawPath;
-  if (/^https?:\/\//u.test(rawPath)) return rawPath;
-  if (rawPath.startsWith('/d/')) return `${CDN_BASE}${rawPath}`;
-  if (rawPath.startsWith('/Game/')) return `${ENCORE_RESOURCE_BASE}${rawPath}`;
-  return rawPath;
-};
-
 export const adaptCDNEcho = (cdn: CDNEcho): Echo => ({
   name: cdn.name.en,
   id: String(cdn.id),
@@ -219,8 +208,8 @@ export const adaptCDNEcho = (cdn: CDNEcho): Echo => ({
 
   nameI18n: cdn.name,
   cdnId: cdn.id,
-  iconUrl: toImageUrl(cdn.icon),
-  phantomIconUrl: cdn.phantomIcon ? toImageUrl(cdn.phantomIcon) : undefined,
+  iconUrl: cdn.icon,
+  phantomIconUrl: cdn.phantomIcon || undefined,
   bonuses: cdn.bonuses as Array<{ stat: StatName; value: number; characterCondition?: string[] }> | undefined,
   skill: cdn.skill
     ? {
