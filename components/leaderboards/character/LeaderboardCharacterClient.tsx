@@ -233,6 +233,9 @@ export const LeaderboardCharacterClient: React.FC<LeaderboardCharacterClientProp
   // Resync state only when the address bar changed independently: Back/Forward, a same-route Link, a manual query edit
   useEffect(() => {
     if (observedSearchParamsRef.current === searchParamsString) return;
+    // Next publishes a native History write to useSearchParams in a transition, so a render in between still sees the
+    // old query, and resyncing from it would revert the board's own write (a deep link's page jump snapped back to 1)
+    if (searchParamsString !== new URLSearchParams(window.location.search).toString()) return;
     observedSearchParamsRef.current = searchParamsString;
 
     const stateSnapshot = { ...currentQuerySnapshot, buildId: revealBuildId ?? '' };
@@ -398,6 +401,9 @@ export const LeaderboardCharacterClient: React.FC<LeaderboardCharacterClientProp
 
     const controller = new AbortController();
     let active = true;
+    // The query the rows answer, which differs from queryKey when the backend moves the page to land a deep link
+    // Settling the requested key instead marks a page that never loaded as done, so returning to it shows no rows
+    let answeredQueryKey = queryKey;
 
     // buildId enters the request only to resolve a fresh deep link's page, it is never part of queryKey
     const requestQuery = resolveBuildId ? { ...leaderboardQuery, buildId: resolveBuildId } : leaderboardQuery;
@@ -437,6 +443,7 @@ export const LeaderboardCharacterClient: React.FC<LeaderboardCharacterClientProp
         }
         // Set even when the signature is unchanged: identical rows for a different query still answer that query
         setEntriesQueryKey(responseQueryKey);
+        answeredQueryKey = responseQueryKey;
         if (response.weaponIds.length > 0) setConfigWeaponIds(response.weaponIds);
         setConfigTracks(response.tracks);
         setConfigTeamCharacterIds(response.teamCharacterIds);
@@ -472,7 +479,7 @@ export const LeaderboardCharacterClient: React.FC<LeaderboardCharacterClientProp
       })
       .finally(() => {
         if (!active) return;
-        setSettledQueryKey(queryKey);
+        setSettledQueryKey(answeredQueryKey);
       });
 
     return () => {
