@@ -14,6 +14,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
     {
+        date: '2026-12-03',
+        changes: [
+            {
+                kind: 'fixed',
+                text: 'Fixed bug that made Go to Leaderboard show an empty page',
+            },
+        ],
+    },
+    {
         date: '2026-11-28',
         changes: [
             {

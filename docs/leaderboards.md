@@ -82,6 +82,8 @@ The URL is the source of truth for shareable table state on `/builds`, `/profile
 - Structured filters share the search dropdown: `seq=0,4,6` is a discrete sequence set, and
   `stats=energy_regen:gte:130.crit_rate:gte:70` is a dot-joined list of stat thresholds.
 - Back, Forward, same-route deep links and manual query edits all resync visible controls from the URL.
+  The resync acts only once `useSearchParams()` matches `window.location`, since Next publishes a native
+  History write in a transition and a render in between would read the board's own write as Back.
 - A `buildId` deep link auto-expands only while its matching weapon and track are active. Deep-linked
   rows use `scrollToElementBelowNav()` so the target lands below the sticky nav and respects reduced
   motion.
