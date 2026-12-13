@@ -1,10 +1,8 @@
 # WuWaBuilds Frontend
 
-Next.js App Router application for the build editor, profiles and leaderboards at
-[wuwa.build](https://wuwa.build).
+Next.js App Router application for the build editor, profiles and leaderboards at [wuwa.build](https://wuwa.build).
 
-`docs/README.md` routes to the behavior and architecture docs. Read the relevant one before changing that
-surface, and treat code as the final source of truth.
+`docs/README.md` routes to the behavior and architecture docs. Read the relevant one before changing that surface, and treat code as the final source of truth.
 
 | Area | Location |
 | --- | --- |
@@ -20,14 +18,9 @@ surface, and treat code as the final source of truth.
 
 - Update the corresponding file in `docs/` when behavior or an invariant changes
 - `lib/lbServer.ts` is server-only, never import it from a client component
-- Read the matching guide in `node_modules/next/dist/docs/` before writing Next.js code, since the
-  installed version is newer than model training data. `llms.txt` in that folder indexes the guides by
-  topic.
-- `lib/changelog.ts` is the public changelog. Add player-visible features, fixes, OCR and import accuracy
-  changes, new game data, and noticeable performance improvements. Skip refactors, dependency updates,
-  internal tooling, SEO and analytics, and anything not yet live.
-- Group related work into one changelog line rather than mirroring commits. User-facing changes from `lb/`
-  and `backend/` belong here too.
+- Read the matching guide in `node_modules/next/dist/docs/` before writing Next.js code, since the installed version is newer than model training data. `llms.txt` in that folder indexes the guides by topic.
+- `lib/changelog.ts` is the public changelog. Add player-visible features, fixes, OCR and import accuracy changes, new game data, and noticeable performance improvements. Skip refactors, dependency updates, internal tooling, SEO and analytics, and anything not yet live.
+- Group related work into one changelog line rather than mirroring commits. User-facing changes from `lb/` and `backend/` belong here too.
 
 ## Verification
 

@@ -1,7 +1,6 @@
 # Frontend Docs
 
-The layer between `AGENTS.md` and the code. `AGENTS.md` says where a thing lives, these say how it behaves
-and why. Code stays the final source of truth.
+The layer between `AGENTS.md` and the code. `AGENTS.md` says where a thing lives, these say how it behaves and why. Code stays the final source of truth.
 
 | Doc | Covers |
 | --- | --- |
