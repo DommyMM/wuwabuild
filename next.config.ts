@@ -57,6 +57,8 @@ const nextConfig: NextConfig = {
     ];
   },
   skipTrailingSlashRedirect: true,
+  // AGENTS.md carries its own pointer to the bundled docs, so next dev must not write its block
+  agentRules: false,
 };
 
 export default nextConfig;

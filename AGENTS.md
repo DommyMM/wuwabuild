@@ -20,6 +20,9 @@ surface, and treat code as the final source of truth.
 
 - Update the corresponding file in `docs/` when behavior or an invariant changes
 - `lib/lbServer.ts` is server-only, never import it from a client component
+- Read the matching guide in `node_modules/next/dist/docs/` before writing Next.js code, since the
+  installed version is newer than model training data. `llms.txt` in that folder indexes the guides by
+  topic.
 - `lib/changelog.ts` is the public changelog. Add player-visible features, fixes, OCR and import accuracy
   changes, new game data, and noticeable performance improvements. Skip refactors, dependency updates,
   internal tooling, SEO and analytics, and anything not yet live.
@@ -29,3 +32,11 @@ surface, and treat code as the final source of truth.
 ## Verification
 
 Routine checks are `npm run lint`. Run `npm run build` for anything production-facing.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
