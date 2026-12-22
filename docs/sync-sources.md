@@ -60,6 +60,9 @@ Images:    detail fields are often absolute https://api.encore.moe/resource/Data
            or https://api-v2.encore.moe/resource/Data/... from api-v2. Same tree, the mirror maps both.
            A raw /Game/Aki/... path resolves as https://api.encore.moe/resource/Data<path>.
            Preserve the .webp suffix, because rewriting it to .png returns 404.
+           https://s3-storage-api.encore.moe/resource/Data/... is the same tree, the one the site loads.
+           The api hosts can 404 a new patch's files that host already serves, so the mirror falls back to it.
+Beta:      ?v=Beta on any route serves the next patch's pre-release data. The sync reads release only.
 ```
 
 <https://encore.moe/new?lang=en> is the browsable form of `/{lang}/new`, with the same version fields

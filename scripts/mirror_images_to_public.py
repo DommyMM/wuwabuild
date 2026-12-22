@@ -51,6 +51,8 @@ PUBLIC_PATH_PREFIX = "/assets"
 ENCORE_RESOURCE_BASE = "https://api.encore.moe/resource/Data"
 # api-v2 detail payloads carry absolute URLs on their own host, same tree as the legacy host
 ENCORE_RESOURCE_BASES = (ENCORE_RESOURCE_BASE, "https://api-v2.encore.moe/resource/Data")
+# The tree the encore.moe site itself loads images from, fetched only as a fallback so stored URLs never point at it
+ENCORE_STORAGE_BASE = "https://s3-storage-api.encore.moe/resource/Data"
 WEBP_QUALITY = 90
 
 TARGET_FILES = ["Characters.json", "Weapons.json", "Echoes.json", "Fetters.json", "Stats.json"]
@@ -155,11 +157,14 @@ def local_path_for_key(key: str) -> Path:
 
 
 def encore_fallback_url(absolute_url: str) -> str | None:
-    """Encore's WebP mirror of the same UIResources path, the fallback when Wuthery will not serve a file."""
+    """Another Encore host's WebP copy of the same UIResources path, for a file the first host will not serve."""
     marker = "GameData/UIResources/"
     if absolute_url.startswith(CDN_BASE) and marker in absolute_url:
         rest = absolute_url.split(marker, 1)[1]
         return f"{ENCORE_RESOURCE_BASE}/Game/Aki/UI/UIResources/{_IMAGE_SUFFIX_RE.sub('.webp', rest)}"
+    # The api hosts can 404 a new patch's files that the storage host already serves
+    if encore_base := next((b for b in ENCORE_RESOURCE_BASES if absolute_url.startswith(b)), None):
+        return ENCORE_STORAGE_BASE + absolute_url[len(encore_base):]
     return None
 
 
