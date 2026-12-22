@@ -1601,7 +1601,11 @@ def _parse_party_scoped_buffs(text: str) -> list[dict]:
         for cap_m in _RE_UP_TO_CAP.finditer(sentence):
             cap_val = float(cap_m.group(1))
             scaling_clause = sentence[max(0, cap_m.start() - 140):cap_m.end()]
-            scaling_m = re.search(r"increase\s+in\s+(.+?)\s+to\s+.*?\bfor\s+every\b", scaling_clause, re.I)
+            # Two wordings put the scaled stat before "for every": "increase in X to ..." and "gain 0.01% X for every ..."
+            # [^%] keeps the second from reaching back past an earlier figure, so Vow for Tomorrow lands at its 25% cap
+            scaling_m = re.search(
+                r"increase\s+in\s+(.+?)\s+to\s+.*?\bfor\s+every\b", scaling_clause, re.I
+            ) or re.search(r"\d%\s+([^%]+?)\s+for\s+every\b", scaling_clause, re.I)
             if scaling_m:
                 stat_m = _STAT_RE.match(scaling_m.group(1).strip())
                 if stat_m:
