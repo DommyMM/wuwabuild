@@ -50,6 +50,8 @@ WEBP_QUALITY = 80
 SAME_ART_MAX_DIFF = 3.0
 TRANSFORMS_OPEN = "const SPLASH_ART_TRANSFORMS: Record<string, CardArtTransform> = {"
 ENTRY_LINE_RE = re.compile(r"^  '([\w-]+)': \{ x: -?[\d.]+, y: -?[\d.]+, scale: [\d.]+ \},$")
+# Drive spellings that differ from the game's, keyed and valued as normalized names
+DRIVE_NAME_FIXES = {"lucille": "lucielle"}
 
 
 def normalize(name: str) -> str:
@@ -90,6 +92,7 @@ def find_splashes(session: requests.Session) -> tuple[dict[str, tuple[str, str]]
             if not match:
                 continue
             key = normalize(match["name"])
+            key = DRIVE_NAME_FIXES.get(key, key)
             base = exact.get(key)
             if base is None and len(first_word.get(key, ())) == 1:
                 base = next(iter(first_word[key]))
