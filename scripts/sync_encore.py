@@ -52,11 +52,13 @@ from sync_fetters import fetch_and_build as build_wuthery_fetters  # noqa: E402
 DATA_DIR = SCRIPTS_DIR.parent / "public" / "Data"
 
 ENCORE_FETTER_ADD_PROPS: dict[int, dict[str, list[dict[str, Any]]]] = {
-    # Bridge for 3.5 Encore-only sets, since Wuthery carries structured AddProp for fetters but lags new patches
+    # Bridge for Encore-only sets, since Wuthery carries structured AddProp for fetters but lags new patches
     # Only the stable 2pc stat is synthesized
     33: {"2": [{"id": 11, "value": 100, "isRatio": False}]},    # Energy Regen +10%
     34: {"2": [{"id": 25, "value": 100, "isRatio": False}]},    # Aero DMG +10%
     35: {"2": [{"id": 10002, "value": 10, "isRatio": True}]},   # HP +10%
+    39: {"2": [{"id": 23, "value": 100, "isRatio": False}]},    # Fusion DMG +10%
+    40: {"2": [{"id": 35, "value": 100, "isRatio": False}]},    # Healing Bonus +10%
 }
 
 STAT_LABELS = {

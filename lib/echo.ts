@@ -118,6 +118,8 @@ export const ELEMENT_SETS = {
   'Vigil': 'Heart of Sworn Vigil',
   'Reflection': 'Flash of Electric Reflection',
   'Yearning': 'Flower of Tinged Yearning',
+  'Thorns': 'Thorns of Ambition',
+  'Vow': 'Vow for Tomorrow',
 } as const;
 
 export const COST_SECTIONS = [4, 3, 1] as const;
@@ -171,6 +173,8 @@ export const FETTER_MAP: Record<number, ElementType> = {
   36: 'Vigil',
   37: 'Reflection',
   38: 'Yearning',
+  39: 'Thorns',
+  40: 'Vow',
 };
 
 const SET_ID_BY_ELEMENT = Object.fromEntries(

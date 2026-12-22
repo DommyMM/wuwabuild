@@ -14,6 +14,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
     {
+        date: '2026-12-21',
+        patch: '4.0',
+        changes: [
+            {
+                kind: 'new',
+                text: 'Anna with splash and new content added',
+            },
+        ],
+    },
+    {
         date: '2026-12-03',
         changes: [
             {

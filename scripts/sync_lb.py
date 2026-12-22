@@ -85,6 +85,7 @@ FETTER_ID_TO_SET_KEY = {
     25: "Halo", 26: "Rite", 27: "Trailblazing", 28: "Chromatic", 29: "Sound",
     30: "QuietSnow", 31: "Memories", 32: "Adam", 33: "Feathered",
     34: "EvilPurge", 35: "Nether", 36: "Vigil", 37: "Reflection", 38: "Yearning",
+    39: "Thorns", 40: "Vow",
 }
 
 

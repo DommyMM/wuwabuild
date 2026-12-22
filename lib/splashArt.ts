@@ -39,6 +39,7 @@ const SPLASH_ART_TRANSFORMS: Record<string, CardArtTransform> = {
   '1210': { x: -164, y: 0, scale: 1 },
   '1211': { x: -60, y: 0, scale: 1 },
   '1212': { x: -100, y: 24, scale: 1.15 },
+  '1213': { x: -90, y: 0, scale: 1 },
   '1302': { x: 0, y: 0, scale: 1.15 },
   '1304': { x: 0, y: 0, scale: 1.1 },
   '1304-skin': { x: -122, y: 0, scale: 1 },
