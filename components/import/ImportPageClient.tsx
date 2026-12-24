@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { useGameData } from '@/contexts/GameDataContext';
 import { useToast } from '@/contexts/ToastContext';
-import { useOcrImport } from '@/hooks/useOcrImport';
+import { useOcrImport, type OcrProcessSummary } from '@/hooks/useOcrImport';
 import { loadImage } from '@/lib/import/imageFile';
 import { convertAnalysisToSavedState } from '@/lib/import/convert';
 import { linkBuildImage, submitBuild } from '@/lib/lb';
@@ -76,10 +76,16 @@ export function ImportPageClient() {
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [isSubmittingReport, setIsSubmittingReport] = useState(false);
   const [reportReason, setReportReason] = useState<OcrIssueReason>('manual_report');
+  const [finishedScan, setFinishedScan] = useState<OcrProcessSummary | null>(null);
+  const handledScanRef = useRef<OcrProcessSummary | null>(null);
   const preflightSignatureRef = useRef<string | null>(null);
 
+  // A slow connection can finish the scan before the game data, and converting against empty data reads every echo as unknown
+  const isGameDataReady = !gameData.isLoading && !gameData.loadError;
+  const isScanPending = isProcessing || !isGameDataReady;
+
   /** Unedited scan as a saved state, the OCR read that image linking and the echo check both judge */
-  const convertScan = (scan: AnalysisData): SavedState => convertAnalysisToSavedState({
+  const convertScan = useCallback((scan: AnalysisData): SavedState => convertAnalysisToSavedState({
     ...scan,
     watermark: {
       username: scan.watermark?.username ?? '',
@@ -89,10 +95,10 @@ export function ImportPageClient() {
     characters: gameData.characters,
     weapons:    gameData.weapons,
     echoes:     gameData.echoes,
-  });
+  }), [gameData.characters, gameData.echoes, gameData.weapons]);
 
   /** Illegal echo panels in the unedited scan, or null when the scan is too incomplete to convert */
-  const findScanEchoViolations = (scan: AnalysisData): string[] | null => {
+  const findScanEchoViolations = useCallback((scan: AnalysisData): string[] | null => {
     try {
       return validateImportedEchoPanels({
         echoPanels: convertScan(scan).echoPanels,
@@ -104,14 +110,14 @@ export function ImportPageClient() {
     } catch {
       return null;
     }
-  };
+  }, [convertScan, gameData.getEcho, gameData.getMainStatsByCost, gameData.getSubstatValues]);
 
   /**
    * Hands the LB service the raw scan and the screenshot's R2 key so it can attach the image to a matching build row
    *
    * Fill-only server-side, and runs whether or not the reader goes on to import or submit
    */
-  const linkScannedImage = async (
+  const linkScannedImage = useCallback(async (
     scan: AnalysisData,
     sourceImageKey: string,
     correlationScanId: string | null,
@@ -121,7 +127,31 @@ export function ImportPageClient() {
     } catch {
       // Best-effort only, so linking never affects the import flow
     }
-  };
+  }, [convertScan]);
+
+  useEffect(() => {
+    if (!finishedScan || !isGameDataReady || handledScanRef.current === finishedScan) return;
+    handledScanRef.current = finishedScan;
+
+    const echoViolations = findScanEchoViolations(finishedScan.analysisData);
+    capture('ocr_complete', {
+      duration_ms: finishedScan.durationMs,
+      failed_regions_count: finishedScan.failedRegionsCount,
+      failed_regions: finishedScan.failedRegions,
+      has_character: finishedScan.hasCharacter,
+      has_weapon: finishedScan.hasWeapon,
+      has_uid: finishedScan.hasUid,
+      character_id: finishedScan.characterId,
+      unsupported_language: finishedScan.unsupportedLanguage,
+      echo_violation_count: echoViolations?.length ?? null,
+      first_echo_violation: echoViolations?.[0] ?? null,
+      scan_id: finishedScan.scanId,
+    });
+    const imageKey = finishedScan.sourceImageKey ?? finishedScan.trainingImageKey ?? null;
+    if (imageKey && !finishedScan.unsupportedLanguage && finishedScan.hasCharacter && finishedScan.hasWeapon) {
+      void linkScannedImage(finishedScan.analysisData, imageKey, finishedScan.scanId);
+    }
+  }, [findScanEchoViolations, finishedScan, isGameDataReady, linkScannedImage]);
 
   const handleFile = async (f: File, method: 'drop' | 'browse' | 'paste') => {
     setValidationError(null);
@@ -181,8 +211,7 @@ export function ImportPageClient() {
     reset();
     setStep('results');
     void processImage(f).then((summary) => {
-      const optimisticSourceImageKey = summary.sourceImageKey ?? summary.trainingImageKey ?? null;
-      setSourceImageKey(optimisticSourceImageKey);
+      setSourceImageKey(summary.sourceImageKey ?? summary.trainingImageKey ?? null);
       setConfirmedTrainingImageKey(summary.trainingImageKey ?? null);
       setScanId(summary.scanId);
       if (summary.failedRegionsCount > 0) {
@@ -191,23 +220,7 @@ export function ImportPageClient() {
       if (summary.unsupportedLanguage) {
         warning('Non-English card detected, please re-upload');
       }
-      const echoViolations = findScanEchoViolations(summary.analysisData);
-      capture('ocr_complete', {
-        duration_ms: summary.durationMs,
-        failed_regions_count: summary.failedRegionsCount,
-        failed_regions: summary.failedRegions,
-        has_character: summary.hasCharacter,
-        has_weapon: summary.hasWeapon,
-        has_uid: summary.hasUid,
-        character_id: summary.characterId,
-        unsupported_language: summary.unsupportedLanguage,
-        echo_violation_count: echoViolations?.length ?? null,
-        first_echo_violation: echoViolations?.[0] ?? null,
-        scan_id: summary.scanId,
-      });
-      if (optimisticSourceImageKey && !summary.unsupportedLanguage && summary.hasCharacter && summary.hasWeapon) {
-        void linkScannedImage(summary.analysisData, optimisticSourceImageKey, summary.scanId);
-      }
+      setFinishedScan(summary);
     }).catch((err) => {
       captureException(err);
     });
@@ -348,7 +361,7 @@ export function ImportPageClient() {
   };
 
   useEffect(() => {
-    if (step !== 'results' || isProcessing || !uploadToLb) return;
+    if (step !== 'results' || isScanPending || !uploadToLb) return;
     if (!analysisData.character && !analysisData.echo1 && !analysisData.echo2 && !analysisData.echo3 && !analysisData.echo4 && !analysisData.echo5) return;
 
     const signature = JSON.stringify({
@@ -393,7 +406,7 @@ export function ImportPageClient() {
     gameData.getMainStatsByCost,
     gameData.getSubstatValues,
     getActiveWatermark,
-    isProcessing,
+    isScanPending,
     step,
     uploadToLb,
   ]);
@@ -692,7 +705,7 @@ export function ImportPageClient() {
         {step === 'results' && (
           <ImportResults
             data={analysisData}
-            isProcessing={isProcessing}
+            isProcessing={isScanPending}
             isSubmitting={isSubmitting}
             uploadToLb={uploadToLb}
             progress={progress}

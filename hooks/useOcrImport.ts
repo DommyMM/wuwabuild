@@ -19,7 +19,7 @@ interface UseOcrImportReturn {
   reset: () => void;
 }
 
-interface OcrProcessSummary {
+export interface OcrProcessSummary {
   durationMs: number;
   scanId: string | null;
   failedRegions: RegionKey[];
