@@ -459,11 +459,64 @@ export interface LBRerollShape {
   stats: LBRerollStat[];
 }
 
+/** One substat line and what it is worth to the build as it stands */
+export interface LBRerollLineValue {
+  line: number; // 0-based substat position in the build state
+  stat: string; // canonical stat key, empty for a stat no score reads
+  value: number;
+  worth: number; // Score lost when the line is removed
+  useful: boolean;
+}
+
 export interface LBRerolls {
   score: number;
   currentRank: number;
   ladders: LBSubstatLadder[];
   shapes: LBRerollShape[]; // most gain per transducer first, an echo's best few
+  echoes: { echo: number; lines: LBRerollLineValue[] }[];
+}
+
+/** A stat wanted on an echo at a roll or higher */
+export interface LBRerollWant {
+  stat: string;
+  min: number;
+}
+
+/** The roll to make while some wanted stats are already on the echo */
+export interface LBRerollPlanStep {
+  holding: string[];
+  reroll: number; // lines redrawn
+  cost: number; // transducers one roll spends
+  chance: number; // chance one roll lands a result worth confirming
+  confirm: string[][]; // results worth confirming, each the wanted stats it adds
+  hold: string[][]; // per result in confirm, the wanted stats locked after it, fewer when one is let go
+  transducers: number; // mean transducers from here until every wanted stat is held
+}
+
+/**
+ * One lock set of an echo priced, with the stats wanted on its open lines when any are named
+ *
+ * - `shape.stats` lists every stat the open lines can land that moves the Score, gaining or not
+ * - `keeps` are kept lines whose stat is not useful, each with the best stat that could take its place
+ * - `wanted` is null when no stat is wanted
+ */
+export interface LBRerollTarget {
+  score: number;
+  currentRank: number;
+  lines: LBRerollLineValue[];
+  shape: LBRerollShape;
+  keeps: (LBRerollStat & { line: number })[];
+  wanted: {
+    scoreMin: number; // wanted stats at their lowest rolls, the other open lines landing nothing
+    scoreMax: number;
+    rankMin: number; // 0 where the Score does not beat the build's
+    rankMax: number;
+    chance: number; // one roll lands every wanted stat at its roll or higher
+    atLeast: number; // one roll scores scoreMin or more, whatever lands
+    transducers: number;
+    plan: LBRerollPlanStep[];
+    within: number[]; // chance of holding every wanted stat within n transducers, indexed by n
+  } | null;
 }
 
 export interface LBListBuildsResponseRaw {
@@ -608,6 +661,40 @@ function parseNumberList(value: unknown): number[] {
   return Array.isArray(value) ? value.map((entry) => toFiniteNumber(entry)) : [];
 }
 
+function parseRerollStats(stats: unknown): LBRerollStat[] {
+  return (Array.isArray(stats) ? stats : []).filter(isRecord).map((stat) => ({
+    stat: parseStringValue(stat.stat),
+    scores: parseNumberList(stat.scores),
+    ranks: parseNumberList(stat.ranks),
+  }));
+}
+
+function parseRerollShape(shape: Record<string, unknown>): LBRerollShape {
+  return {
+    echo: toFiniteNumber(shape.echo),
+    lines: (Array.isArray(shape.lines) ? shape.lines : []).filter(isRecord).map((line): LBRerollLine => ({
+      line: toFiniteNumber(line.line),
+      stat: parseStringValue(line.stat),
+      value: toFiniteNumber(line.value),
+    })),
+    cost: toFiniteNumber(shape.cost),
+    pool: toFiniteNumber(shape.pool),
+    improveChance: toFiniteNumber(shape.improveChance),
+    expectedGain: toFiniteNumber(shape.expectedGain),
+    stats: parseRerollStats(shape.stats),
+  };
+}
+
+function parseRerollLineValues(lines: unknown): LBRerollLineValue[] {
+  return (Array.isArray(lines) ? lines : []).filter(isRecord).map((line) => ({
+    line: toFiniteNumber(line.line),
+    stat: parseStringValue(line.stat),
+    value: toFiniteNumber(line.value),
+    worth: toFiniteNumber(line.worth),
+    useful: line.useful === true,
+  }));
+}
+
 /** Null for a payload without shapes, such as one cached from the single-line model, so the panel says there is nothing to show */
 function parseRerollsPayload(payload: unknown): LBRerolls | null {
   if (!isRecord(payload) || !Array.isArray(payload.shapes)) return null;
@@ -619,24 +706,7 @@ function parseRerollsPayload(payload: unknown): LBRerolls | null {
       values: parseNumberList(ladder.values),
       odds: parseNumberList(ladder.odds),
     }));
-  const parseStats = (stats: unknown): LBRerollStat[] => (Array.isArray(stats) ? stats : []).filter(isRecord).map((stat) => ({
-    stat: parseStringValue(stat.stat),
-    scores: parseNumberList(stat.scores),
-    ranks: parseNumberList(stat.ranks),
-  }));
-  const shapes: LBRerollShape[] = payload.shapes.filter(isRecord).map((shape) => ({
-    echo: toFiniteNumber(shape.echo),
-    lines: (Array.isArray(shape.lines) ? shape.lines : []).filter(isRecord).map((line): LBRerollLine => ({
-      line: toFiniteNumber(line.line),
-      stat: parseStringValue(line.stat),
-      value: toFiniteNumber(line.value),
-    })),
-    cost: toFiniteNumber(shape.cost),
-    pool: toFiniteNumber(shape.pool),
-    improveChance: toFiniteNumber(shape.improveChance),
-    expectedGain: toFiniteNumber(shape.expectedGain),
-    stats: parseStats(shape.stats),
-  }));
+  const shapes = payload.shapes.filter(isRecord).map(parseRerollShape);
   const score = toFiniteNumber(payload.score);
   if (score <= 0) return null;
   return {
@@ -644,6 +714,46 @@ function parseRerollsPayload(payload: unknown): LBRerolls | null {
     currentRank: toFiniteNumber(payload.currentRank),
     ladders,
     shapes: shapes.filter((shape) => shape.lines.length > 0),
+    echoes: (Array.isArray(payload.echoes) ? payload.echoes : []).filter(isRecord).map((echo) => ({
+      echo: toFiniteNumber(echo.echo),
+      lines: parseRerollLineValues(echo.lines),
+    })),
+  };
+}
+
+function parseRerollTargetPayload(payload: unknown): LBRerollTarget | null {
+  if (!isRecord(payload) || !isRecord(payload.shape)) return null;
+  const score = toFiniteNumber(payload.score);
+  if (score <= 0) return null;
+  const wanted = isRecord(payload.wanted) ? payload.wanted : null;
+  return {
+    score,
+    currentRank: toFiniteNumber(payload.currentRank),
+    lines: parseRerollLineValues(payload.lines),
+    shape: parseRerollShape(payload.shape),
+    keeps: (Array.isArray(payload.keeps) ? payload.keeps : []).filter(isRecord).map((kept) => ({
+      line: toFiniteNumber(kept.line),
+      ...parseRerollStats([kept])[0],
+    })),
+    wanted: wanted && {
+      scoreMin: toFiniteNumber(wanted.scoreMin),
+      scoreMax: toFiniteNumber(wanted.scoreMax),
+      rankMin: toFiniteNumber(wanted.rankMin),
+      rankMax: toFiniteNumber(wanted.rankMax),
+      chance: toFiniteNumber(wanted.chance),
+      atLeast: toFiniteNumber(wanted.atLeast),
+      transducers: toFiniteNumber(wanted.transducers),
+      plan: (Array.isArray(wanted.plan) ? wanted.plan : []).filter(isRecord).map((step): LBRerollPlanStep => ({
+        holding: Array.isArray(step.holding) ? step.holding.map(parseStringValue) : [],
+        reroll: toFiniteNumber(step.reroll),
+        cost: toFiniteNumber(step.cost),
+        chance: toFiniteNumber(step.chance),
+        confirm: (Array.isArray(step.confirm) ? step.confirm : []).map((stats) => (Array.isArray(stats) ? stats.map(parseStringValue) : [])),
+        hold: (Array.isArray(step.hold) ? step.hold : []).map((stats) => (Array.isArray(stats) ? stats.map(parseStringValue) : [])),
+        transducers: toFiniteNumber(step.transducers),
+      })),
+      within: parseNumberList(wanted.within),
+    },
   };
 }
 
@@ -1441,6 +1551,28 @@ export async function getBuildRerolls(
     return null;
   }
   return parseRerollsPayload(await response.json());
+}
+
+/** One echo of a build rerolled with `keep` locked, and `wants` priced on its open lines, null when the build does not rank on the board */
+export async function getBuildRerollTarget(
+  buildId: string,
+  weaponId: string,
+  trackKey: string,
+  target: { echo: number; keep: number[]; wants: LBRerollWant[] },
+  signal?: AbortSignal,
+): Promise<LBRerollTarget | null> {
+  const query = new URLSearchParams({ echo: String(target.echo), keep: target.keep.join(',') });
+  if (target.wants.length > 0) {
+    query.set('want', target.wants.map((want) => `${want.stat}:${want.min}`).join(','));
+  }
+  const response = await lbFetch(
+    `/build/${encodeURIComponent(buildId)}/rerolls/${encodeURIComponent(weaponId)}/${encodeURIComponent(trackKey)}/target?${query}`,
+    { method: 'GET', signal, label: 'Failed to price this reroll', allow: [404] },
+  );
+  if (response.status === 404) {
+    return null;
+  }
+  return parseRerollTargetPayload(await response.json());
 }
 
 export interface LBStandingEntry {

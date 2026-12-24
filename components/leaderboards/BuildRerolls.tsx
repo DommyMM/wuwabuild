@@ -1,13 +1,11 @@
 'use client';
 
-import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { useGameData } from '@/contexts/GameDataContext';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { isPercentStat } from '@/lib/constants/statMappings';
 import { getSubstatTierInfo } from '@/lib/calculations/substatTiers';
-import { getEchoSubstatShortLabel } from '@/lib/echoStatLabels';
-import { LBBuildDetailEntry, LBRerolls, LBSubstatLadder } from '@/lib/lb';
+import { LBBuildDetailEntry, LBRerollLineValue, LBRerolls } from '@/lib/lb';
 import { getEchoPaths } from '@/lib/paths';
 import {
   RerollBand,
@@ -20,12 +18,13 @@ import {
   formatGainRange,
   formatTransducers,
 } from '@/lib/rerolls';
-import { formatStatRoll } from '@/components/echo/StatTierBars';
 import { ErrorBanner } from '@/components/ui/ErrorBanner';
 import { HoverCard } from '@/components/ui/HoverCard';
 import { HoverTooltip } from '@/components/ui/HoverTooltip';
 import { LB_EXPANDED_OPAQUE_SURFACE, statusRampColor } from './constants';
 import { formatDamage } from './formatters';
+import { RerollWorkbench, RerollWorkbenchPreset } from './RerollWorkbench';
+import { useRerollStatDisplay } from './useRerollStatDisplay';
 
 interface BuildRerollsProps {
   isLoading: boolean;
@@ -33,6 +32,9 @@ interface BuildRerollsProps {
   onRetry: () => void;
   data: LBRerolls | null;
   buildDetail: LBBuildDetailEntry;
+  buildId: string;
+  weaponId: string;
+  trackKey: string;
 }
 
 const FIGURE = 'font-gowun tabular-nums';
@@ -58,7 +60,8 @@ const FIRST_ROW = 'flex h-[47px] items-center';
 const ECHO_DIVIDER = 'border-t border-border/55';
 /** A stat's name and roll in one face on one baseline, told apart by colour, because a second face beside the name sat off its baseline */
 const STAT_TEXT = 'inline-flex items-baseline gap-2 tabular-nums';
-const TRIGGER = 'cursor-help rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60';
+const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60';
+const TRIGGER = `cursor-help rounded-sm ${FOCUS}`;
 /** Dotted underline is the site's mark for a term with more behind it */
 const MORE = 'underline decoration-text-primary/45 decoration-dotted underline-offset-4';
 /** Roll, its own chance, transducers until it or higher lands, Score gain with its share, and rank in the per-roll hover */
@@ -71,9 +74,14 @@ const ALT_GRID = 'grid grid-cols-[1fr_auto_4.5rem] items-center gap-3 px-2';
  *
  * A band is one echo's best way to roll, cheapest gain first, listing every stat worth confirming when it lands
  */
-export const BuildRerolls: React.FC<BuildRerollsProps> = ({ isLoading, error, onRetry, data, buildDetail }) => {
-  const { getEcho, statIcons, statTranslations } = useGameData();
+export const BuildRerolls: React.FC<BuildRerollsProps> = ({
+  isLoading, error, onRetry, data, buildDetail, buildId, weaponId, trackKey,
+}) => {
+  const { getEcho } = useGameData();
   const { t } = useLanguage();
+  const { statFullLabel, statLabel, statIcon, rollLabel, keepFrom } = useRerollStatDisplay();
+  /** Echo slot open in the workbench */
+  const [planning, setPlanning] = useState<number | null>(null);
 
   const model = useMemo(() => (data ? buildRerollModel(data) : null), [data]);
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -103,28 +111,16 @@ export const BuildRerolls: React.FC<BuildRerollsProps> = ({ isLoading, error, on
     };
   }, [model]);
 
-  const statFullLabel = useCallback((ladder: LBSubstatLadder): string => (
-    statTranslations?.[ladder.name] ? t(statTranslations[ladder.name]) : ladder.name
-  ), [statTranslations, t]);
-  const statLabel = useCallback((ladder: LBSubstatLadder): string => (
-    getEchoSubstatShortLabel(statFullLabel(ladder))
-  ), [statFullLabel]);
   const echoName = (echoIndex: number): string => {
     const panel = buildDetail.buildState.echoPanels[echoIndex];
     const echo = panel?.id ? getEcho(panel.id) : null;
     return echo ? t(echo.nameI18n ?? { en: echo.name }) : `Echo ${echoIndex + 1}`;
   };
-  const statIcon = (ladder: LBSubstatLadder): React.ReactNode => {
-    const icon = statIcons?.[ladder.name] ?? statIcons?.[ladder.name.replace('%', '')];
-    return icon
-      ? <img src={icon} alt="" className="h-4 w-4 shrink-0 object-contain" />
-      : <span className="h-4 w-4 shrink-0 rounded bg-white/12" />;
+  const echoIcon = (echoIndex: number): string | null => {
+    const panel = buildDetail.buildState.echoPanels[echoIndex];
+    const echo = panel?.id ? getEcho(panel.id) : null;
+    return echo ? getEchoPaths(echo, panel?.phantom) : null;
   };
-  const rollLabel = (ladder: LBSubstatLadder, value: number): string => formatStatRoll(value, isPercentStat(ladder.name));
-  /** "8.6%+" for the lowest roll worth keeping, the top roll alone printing bare */
-  const keepFrom = (ladder: LBSubstatLadder, value: number): string => (
-    value === ladder.values[ladder.values.length - 1] ? rollLabel(ladder, value) : `${rollLabel(ladder, value)}+`
-  );
 
   // Gain tint scales to the strongest target on the build
   const maxGain = model?.bands.flatMap((band) => band.targets).reduce((max, target) => Math.max(max, target.maxGain), 0) ?? 0;
@@ -381,9 +377,83 @@ export const BuildRerolls: React.FC<BuildRerollsProps> = ({ isLoading, error, on
   );
 
   const bands = model?.bands ?? [];
+  const echoes = data?.echoes ?? [];
+  const planned = echoes.find((entry) => entry.echo === planning);
+
+  /** The workbench opens on the echo's listed upgrade when it has one, else with every line that is not useful open */
+  const presetFor = (echoIndex: number, lines: LBRerollLineValue[]): RerollWorkbenchPreset => {
+    const band = bands.find((entry) => entry.way.echo === echoIndex && entry.way.cost > 0);
+    if (band) {
+      const rerolled = band.way.lines.map((line) => line.line);
+      const [first] = band.targets;
+      return {
+        keep: lines.map((line) => line.line).filter((line) => !rerolled.includes(line)),
+        wants: first ? { [rerolled[0]]: { stat: first.ladder.stat, min: first.minValue } } : {},
+      };
+    }
+    const byWorth = [...lines].sort((a, b) => a.worth - b.worth);
+    const weak = lines.filter((line) => !line.useful);
+    // A reroll keeps and redraws at least one line each, so a full echo opens its least valuable line and a dead one keeps its best
+    const rerolled = weak.length === 0 ? byWorth.slice(0, 1) : weak.length === lines.length ? byWorth.slice(0, -1) : weak;
+    return { keep: lines.filter((line) => !rerolled.includes(line)).map((line) => line.line), wants: {} };
+  };
 
   return (
     <section className="space-y-3 pt-2" aria-label="Substat upgrades">
+      {!isLoading && !error && model && echoes.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="flex items-baseline gap-2">
+            <span className="text-sm text-text-primary/78">Useful lines</span>
+            <span className={`${FIGURE} text-base text-text-primary`}>
+              {echoes.reduce((sum, entry) => sum + entry.lines.filter((line) => line.useful).length, 0)}
+              /{echoes.reduce((sum, entry) => sum + entry.lines.length, 0)}
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {echoes.map((entry) => {
+              const icon = echoIcon(entry.echo);
+              const useful = entry.lines.filter((line) => line.useful).length;
+              // A transducer takes only a fully tuned echo
+              const tuned = entry.lines.length === 5;
+              const active = planning === entry.echo;
+              return (
+                <button
+                  key={entry.echo}
+                  type="button"
+                  data-reroll-echo={entry.echo}
+                  aria-pressed={active}
+                  aria-label={`Plan a reroll of ${echoName(entry.echo)}, ${useful} of ${entry.lines.length} lines useful`}
+                  title={tuned ? echoName(entry.echo) : `${echoName(entry.echo)} is not fully tuned`}
+                  disabled={!tuned}
+                  onClick={() => setPlanning(active ? null : entry.echo)}
+                  className={`inline-flex h-10 items-center gap-1.5 rounded-md border px-2 text-sm tabular-nums transition-colors duration-150 disabled:cursor-not-allowed md:h-8 ${FOCUS} ${active ? 'border-accent/60 bg-white/6 text-text-primary' : 'border-border/55 text-text-primary/78 hover:bg-white/3'}`}
+                >
+                  {icon && <img src={icon} alt="" className="h-6 w-6 shrink-0 object-contain" />}
+                  <span className={FIGURE}>{useful}/{entry.lines.length}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {!isLoading && !error && data && planned && planned.lines.length === 5 && (
+        <RerollWorkbench
+          key={`${buildId}:${weaponId}:${trackKey}:${planned.echo}`}
+          buildId={buildId}
+          weaponId={weaponId}
+          trackKey={trackKey}
+          echo={planned.echo}
+          name={echoName(planned.echo)}
+          icon={echoIcon(planned.echo)}
+          lines={planned.lines}
+          ladders={data.ladders}
+          preset={presetFor(planned.echo, planned.lines)}
+          gainScale={maxGain}
+          onClose={() => setPlanning(null)}
+        />
+      )}
+
       {isLoading && (
         <div className={`${FRAME} animate-pulse divide-y divide-border/45`}>
           {Array.from({ length: 4 }).map((_, index) => (

@@ -266,6 +266,9 @@ export const BuildSimulationSection: React.FC<BuildSimulationSectionProps> = ({
             error={rerollsResource.error}
             data={rerolls}
             buildDetail={buildDetail}
+            buildId={buildId}
+            weaponId={activeWeaponId}
+            trackKey={activeTrackKey}
             onRetry={rerollsResource.retry}
           />
         </div>

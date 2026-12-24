@@ -180,6 +180,11 @@ export function formatGainRange(min: number, max: number): string {
   return low === high ? high : `${low.slice(0, -1)}–${high.slice(1)}`;
 }
 
+/** "+0.31–0.83%" for a span of gains, "−0.09% to +0.01%" once any of it is a loss, where a dash would read as a sign */
+export function formatGainSpan(min: number, max: number): string {
+  return min < 0 ? `${formatGain(min)} to ${formatGain(max)}` : formatGainRange(min, max);
+}
+
 /** "+1.25%" for a share of Score, with a third decimal under 0.1% so a small gain never prints as zero */
 export function formatGain(gain: number): string {
   const percent = gain * 100;

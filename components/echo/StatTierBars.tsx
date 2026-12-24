@@ -11,7 +11,7 @@ export function formatStatRoll(value: number, isPercent: boolean): string {
 /** A label and value pair for hover tooltip bodies on the echo panels */
 export const StatHoverRow: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
   <div className="flex items-baseline justify-between gap-4">
-    <span className="text-2xs uppercase tracking-[0.1em] text-white/55">{label}</span>
+    <span className="text-2xs uppercase tracking-widest text-white/55">{label}</span>
     <span className="font-gowun text-sm tabular-nums text-white/90">{children}</span>
   </div>
 );

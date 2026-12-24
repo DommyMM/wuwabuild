@@ -272,6 +272,43 @@ before the figures.
 - Rows are a fixed height and spanning cells hold their content to the first row, so a band keeps one rhythm
   whether it has one target or three
 
+### Workbench
+
+`RerollWorkbench.tsx`, opened from the strip above the table. The table answers what is worth a transducer, the
+workbench prices a reroll the reader sets up by hand, one echo at a time.
+
+- The strip prints the build's useful lines and one button per echo with its own count. A line is useful by
+  its stat, never its roll, and lb decides it (`lb/docs/rerolls.md`, Line worth)
+- A button opens the workbench under the strip and outlines its tile on hover like a band does. An echo short
+  of five lines takes no transducer, so its button is disabled
+- It opens on the echo's listed upgrade when the table has one, rerolling the lines that way rerolls with its
+  first target wanted. Otherwise every line that is not useful is rerolled and nothing is wanted
+- The left side lists the substats as the game does: icon, full stat name, roll at the right. Each line has
+  one control, Reroll into, the editor's stat select. Keep leaves the line locked, Any stat rerolls it, and a
+  stat names what to land with the gain it would bring beside it. No line carries a lock of its own
+- A wanted stat opens its rolls under the line as the tiles draw a roll, tier colour on a dark chip. The roll
+  picked is the lowest that counts, rolls under it dim, and the picked chip takes the gold wash
+- A reroll keeps and redraws at least one line each. The last kept line's select is disabled, and with every
+  line kept the readout asks for a line. Keeping a line drops a want that names its stat
+- Every choice is one cached request to lb's target endpoint. The last priced state stays on screen, dimmed,
+  while the next loads
+- With a stat wanted the readout repeats the table's three figures, % gain, Rank and Avg. transducers, then
+  `RerollWithinChart.tsx` and the rolls to make in order
+- The chart is the chance the reroll has landed within a spend, a step for every roll bought, out to 120
+  transducers on every target so two targets compare by eye. The 25, 50 and 100 budgets are labelled on the
+  curve, the average is marked where its label clears them, and a pointer or the arrow keys read any spend.
+  The curve is the gold the stat comparison draws the build in, on the same neutral chrome
+- With nothing wanted the readout lists what a rerolled line can land that gains, strongest first: the span
+  of its gain as a bar on one scale and the chance a roll lands it. A row sets that stat as the want
+- A kept line that is not useful prints what keeping it passes on. Keep is the reader's override, so it is
+  priced and never hidden
+
+Dropped from the workbench:
+
+- A lock icon per line with gold outlines on kept lines: read as bolted on, and the lock is implied by Keep
+- A Worth column beside each line: a second percentage next to the roll read as ambiguous
+- Short stat names: the row has the room for the full name
+
 Forms tried and dropped, so do not bring them back:
 
 - Results as columns: four header rows before the first figure, and it scrolled sideways
