@@ -17,6 +17,10 @@ export const CHANGELOG: ChangelogEntry[] = [
         date: '2026-12-23',
         changes: [
             {
+                kind: 'new',
+                text: 'Anna leaderboards added, S0 with Aemeath and Mornye, S6 as main DPS with Lupa and Mornye',
+            },
+            {
                 kind: 'improved',
                 text: 'Hiyuki S0 and S6 rotations updated to latest wuwalab loops',
             },
