@@ -14,6 +14,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
     {
+        date: '2026-12-23',
+        changes: [
+            {
+                kind: 'improved',
+                text: 'Hiyuki S0 and S6 rotations updated to latest wuwalab loops',
+            },
+        ],
+    },
+    {
         date: '2026-12-21',
         patch: '4.0',
         changes: [
