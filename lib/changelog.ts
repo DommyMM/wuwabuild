@@ -17,8 +17,16 @@ export const CHANGELOG: ChangelogEntry[] = [
         date: '2026-12-24',
         changes: [
             {
+                kind: 'new',
+                text: 'Lynae leaderboards added, S0 with Aemeath and Mornye, S6 as main DPS with Denia and Mornye',
+            },
+            {
                 kind: 'improved',
-                text: 'Anna S0 now counts what her support sets and main echo add to the team, with a 105% Energy Regen target',
+                text: 'Main echo damage added for 62 echoes, like Kelpie and Hyvatia',
+            },
+            {
+                kind: 'improved',
+                text: 'Anna S0 now counts what her support sets and main echo add to the team, with a 110% Energy Regen target',
             },
             {
                 kind: 'improved',
