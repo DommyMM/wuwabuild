@@ -1,14 +1,15 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { ChevronDown } from 'lucide-react';
 import { useGameData } from '@/contexts/GameDataContext';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { getBuildSetCounts } from '@/lib/calculations/setSummary';
 import { Character } from '@/lib/character';
 import { getBoardDistribution, getBoardOptimality, getBuildMoves, getBuildRerolls, getBuildStandings, isHealTrackKey, LBBoardDistribution, LBBoardOptimality, LBBuildDetailEntry, LBMoveEntry, LBRerolls, LBStandingEntry } from '@/lib/lb';
-import { BuildMoveBreakdown } from './BuildMoveBreakdown';
+import { BonusSources, BuildMoveBreakdown } from './BuildMoveBreakdown';
 import { BuildStatDistribution } from './BuildStatDistribution';
 import { BuildRerolls } from './BuildRerolls';
 import { BuildStandingsTable } from './BuildStandingsTable';
@@ -111,7 +112,7 @@ export const BuildSimulationSection: React.FC<BuildSimulationSectionProps> = ({
   onOpenInEditor,
   surface,
 }) => {
-  const { getWeapon, statIcons } = useGameData();
+  const { getEcho, getFetterByElement, getWeapon, statIcons } = useGameData();
   const { t } = useLanguage();
 
   const [isMovesOpen, setIsMovesOpen] = useState(false);
@@ -127,6 +128,18 @@ export const BuildSimulationSection: React.FC<BuildSimulationSectionProps> = ({
   const weaponName = weapon ? t(weapon.nameI18n ?? { en: weapon.name }) : activeWeaponId;
   const trackLabel = formatTrackLabel(activeTrackKey);
   const isHealing = isHealTrackKey(activeTrackKey);
+
+  // A set bonus needs all five pieces and an echo bonus the main slot, so the build itself names both
+  const echoPanels = buildDetail.buildState.echoPanels;
+  const bonusSources = useMemo<BonusSources>(() => {
+    const [set] = getBuildSetCounts(echoPanels, getEcho);
+    const fetter = set?.count === 5 ? getFetterByElement(set.element) : undefined;
+    const echo = getEcho(echoPanels[0]?.id ?? null);
+    return {
+      set: fetter && { name: t(fetter.name), icon: fetter.icon },
+      echo: echo ? { name: t(echo.nameI18n ?? { en: echo.name }), icon: echo.iconUrl } : undefined,
+    };
+  }, [echoPanels, getEcho, getFetterByElement, t]);
 
   const movesResource = useKeyedResource<LBMoveEntry[]>({
     key: boardKey,
@@ -250,6 +263,7 @@ export const BuildSimulationSection: React.FC<BuildSimulationSectionProps> = ({
           skillIcons={character?.skillIcons}
           elementIcon={character?.elementIcon}
           statIcons={statIcons}
+          bonusSources={bonusSources}
           onRetry={movesResource.retry}
         />
       )}

@@ -1,7 +1,11 @@
 import { typeMeta, ProcessedMove } from '@/lib/moveBreakdown';
+import { STATUS_POSITIVE_COLOR } from '../constants';
 
 /** Healing has no damage-bonus bucket, so heal sources share one colour */
 export const HEAL_COLOR = '#67d4a7';
+/** Hover key of the bonus slot, which has no ability row */
+const BONUS_KEY = 'score-bonus';
+export const BONUS_LABEL = 'Bonus score';
 /** A merged run spans several types, so its arc takes a grey no type uses (Echo's slate looks neutral but is typed) */
 const MERGED_COLOR = '#6f737b';
 
@@ -12,8 +16,8 @@ const DENSE_ROW_COUNT = 12;
 
 export type RotationSlot = {
   id: string;
-  /** cast is a button press or back-to-back repeats, status is buttonless damage, merged is a run of small casts */
-  kind: 'cast' | 'status' | 'merged';
+  /** cast is a button press or back-to-back repeats, status is buttonless damage, merged is a run of small casts, bonus is score on top of damage */
+  kind: 'cast' | 'status' | 'merged' | 'bonus';
   rowKeys: string[];
   label: string;
   skillTab: string;
@@ -124,6 +128,24 @@ export function buildRotation(moves: ProcessedMove[]): RotationModel {
   };
 }
 
+/** The one slot for every score bonus, null without any, so each character shows the same step whatever its sources are */
+export function buildBonusSlot(bonusTotal: number, sources: string[]): RotationSlot | null {
+  if (bonusTotal <= 0) return null;
+  return {
+    id: BONUS_KEY,
+    kind: 'bonus',
+    rowKeys: [BONUS_KEY],
+    label: BONUS_LABEL,
+    skillTab: 'bonus',
+    color: STATUS_POSITIVE_COLOR,
+    count: 1,
+    damage: bonusTotal,
+    firstCast: 0,
+    beats: [{ color: STATUS_POSITIVE_COLOR, damage: bonusTotal }],
+    names: sources,
+  };
+}
+
 /** Dense strips: a run of back-to-back casts under SMALL_SHARE each becomes one "{n} moves" slot */
 export function mergeSmallSlots(slots: RotationSlot[], rawDamage: number): RotationSlot[] {
   const out: RotationSlot[] = [];
@@ -199,26 +221,25 @@ export const RIBBON_HEIGHT = 12;
 /** The one hover mark, the same inset ring on a disc, a ribbon segment and a bar piece */
 export const HOVER_RING = 'inset 0 0 0 1px rgba(255,255,255,0.75)';
 const SEGMENT_GAP = 2;
-/** Break before status damage, the ribbon's version of the strip's divider */
-const STATUS_GAP = 6;
+/** Break before status damage and before the bonus, the ribbon's version of the strip's divider */
+const GROUP_GAP = 6;
 /** A cast never disappears: the smallest segment is still a visible sliver */
 const MIN_SEGMENT = 2;
 
 export type RibbonSegment = {
   id: string;
-  /** Strip slot the segment belongs to, null for a score bonus */
-  slotId: string | null;
+  /** Strip slot the segment belongs to */
+  slotId: string;
   rowKeys: string[];
   color: string;
   damage: number;
   group: 'button' | 'status' | 'bonus';
 };
 
-/** One segment per cast in rotation order, then status damage, then score bonuses */
+/** One segment per cast in rotation order, then one per slot after the divider: status damage, then the bonus */
 export function buildRibbon(
   buttonSlots: RotationSlot[],
-  statusSlots: RotationSlot[],
-  bonuses: Array<{ key: string; color: string; damage: number }>,
+  asideSlots: RotationSlot[],
 ): RibbonSegment[] {
   const out: RibbonSegment[] = [];
   for (const slot of buttonSlots) {
@@ -226,24 +247,21 @@ export function buildRibbon(
       out.push({ id: `${slot.id}:${index}`, slotId: slot.id, rowKeys: slot.rowKeys, color: beat.color, damage: beat.damage, group: 'button' });
     });
   }
-  for (const slot of statusSlots) {
-    out.push({ id: slot.id, slotId: slot.id, rowKeys: slot.rowKeys, color: slot.color, damage: slot.damage, group: 'status' });
-  }
-  for (const bonus of bonuses) {
-    out.push({ id: `bonus-${bonus.key}`, slotId: null, rowKeys: [], color: bonus.color, damage: bonus.damage, group: 'bonus' });
+  for (const slot of asideSlots) {
+    out.push({ id: slot.id, slotId: slot.id, rowKeys: slot.rowKeys, color: slot.color, damage: slot.damage, group: slot.kind === 'bonus' ? 'bonus' : 'status' });
   }
   return out;
 }
 
 export type RibbonLayout = { spans: Span[]; lostWidth: number };
 
-/** Proportional widths from the first cast to the last bonus, 2px apart, with one wider break before status damage */
+/** Proportional widths from the first cast to the bonus, 2px apart, with a wider break where the group changes */
 export function layoutRibbon(segments: RibbonSegment[], width: number, lostDamage: number): RibbonLayout {
   if (segments.length === 0 || width <= 0) return { spans: [], lostWidth: 0 };
-  // Status damage is dealt alongside the casts, so a cast gap there would read as "after the last move"
+  // Status damage and the bonus are not moves, so a cast gap there would read as "after the last move"
   const gaps = segments.map((segment, index): number => {
     if (index === 0) return 0;
-    return segment.group === 'status' && segments[index - 1].group === 'button' ? STATUS_GAP : SEGMENT_GAP;
+    return segment.group !== segments[index - 1].group ? GROUP_GAP : SEGMENT_GAP;
   });
   const usable = Math.max(0, width - gaps.reduce((sum, gap) => sum + gap, 0));
   const total = segments.reduce((sum, segment) => sum + Math.max(0, segment.damage), 0);
@@ -440,7 +458,7 @@ export function formatSigned(value: number): string {
 }
 
 export function castRangeLabel(slot: RotationSlot, totalCasts: number): string | null {
-  if (slot.kind === 'status' || slot.firstCast <= 0) return null;
+  if (slot.firstCast <= 0) return null;
   const last = slot.firstCast + slot.count - 1;
   return slot.count > 1 ? `${slot.firstCast}-${last} of ${totalCasts}` : `${slot.firstCast} of ${totalCasts}`;
 }

@@ -11,7 +11,7 @@ import { formatDamage } from './formatters';
 import { AbilityTable, CastList, EYEBROW, HealSource, HealSourceTable } from './moveBreakdown/AbilityTable';
 import { ProfileBar } from './moveBreakdown/ProfileBar';
 import { RotationStrip } from './moveBreakdown/RotationStrip';
-import { EMPTY_ROTATION, HEAL_COLOR, Highlight, LABEL_MIN_COLUMN, RotationSlot, buildRibbon, buildRotation, castRangeLabel, describeRow, dominantScaleStat, foldedKeys, formatShare, formatSigned, layoutColumns, mergeSmallSlots, rowDomId } from './moveBreakdown/model';
+import { EMPTY_ROTATION, BONUS_LABEL, HEAL_COLOR, Highlight, LABEL_MIN_COLUMN, RotationSlot, buildBonusSlot, buildRibbon, buildRotation, castRangeLabel, describeRow, dominantScaleStat, foldedKeys, formatShare, formatSigned, layoutColumns, mergeSmallSlots, rowDomId } from './moveBreakdown/model';
 import { scrollElementIntoViewBelowNav } from './scrollToElementBelowNav';
 
 type TooltipState = {
@@ -23,8 +23,14 @@ type TooltipState = {
   tint: string;
   title: string;
   subtitle: string;
-  rows: Array<{ key: string; label: string; value: string }>;
+  rows: Array<{ key: string; label: React.ReactNode; value: React.ReactNode }>;
 };
+
+/** The game's name and icon for one source of bonus score */
+type BonusSource = { name: string; icon?: string };
+
+/** What a set or main-echo bonus came from on this build */
+export type BonusSources = { set?: BonusSource; echo?: BonusSource };
 
 type View = 'abilities' | 'rotation';
 
@@ -61,30 +67,43 @@ type EquationToken =
   | { kind: 'op'; text: string }
   | { kind: 'term'; label: string; value: string; score?: boolean };
 
-/** Renders "Damage × factor (Energy Regen er% of target%) = Score" */
-const ScoreEquation: React.FC<{ rawLabel: string; raw: number; modifiers: ProcessedModifier[]; score: number }> = ({
+const isEnergyRegen = (modifier: ProcessedModifier) => modifier.info?.kind === 'energy-regen';
+
+/** A bonus as a percentage of the build's own score, then its amount */
+const BonusFigure: React.FC<{ damage: number; base: number }> = ({ damage, base }) => (
+  <span className="whitespace-nowrap">
+    <span className="mr-2 text-white/55">{formatShare(damage, base)}</span>
+    {formatSigned(damage)}
+  </span>
+);
+
+/** Icon and name of one bonus source, the same pair in the hover card and under the ribbon */
+const BonusName: React.FC<{ source: BonusSource }> = ({ source }) => (
+  <span className="inline-flex items-center gap-1.5">
+    {source.icon && <img src={source.icon} alt="" className="h-4.5 w-4.5 shrink-0 object-contain" />}
+    {source.name}
+  </span>
+);
+
+/** Renders "(Damage + Bonus score) × factor (Energy Regen er% of target%) = Score" */
+const ScoreEquation: React.FC<{ rawLabel: string; raw: number; bonusTotal: number; modifiers: ProcessedModifier[]; score: number }> = ({
   rawLabel,
   raw,
+  bonusTotal,
   modifiers,
   score,
 }) => {
   let tokens: EquationToken[] = [{ kind: 'term', label: rawLabel, value: formatDamage(raw) }];
-  let hasAdditive = false;
-  for (const modifier of modifiers) {
-    const info = modifier.info;
-    if (info?.kind === 'energy-regen' && info.factor > 0) {
-      // Modifiers apply in order to the running score, so a factor after an additive bonus brackets all before it
-      if (hasAdditive) tokens = [{ kind: 'op', text: '(' }, ...tokens, { kind: 'op', text: ')' }];
-      tokens.push(
-        { kind: 'op', text: '×' },
-        { kind: 'term', label: `Energy Regen ${formatPercentFigure(info.er)}% of ${formatPercentFigure(info.erTarget)}%`, value: info.factor.toFixed(3) },
-      );
-      continue;
-    }
-    hasAdditive = true;
+  if (bonusTotal > 0) {
+    tokens.push({ kind: 'op', text: '+' }, { kind: 'term', label: BONUS_LABEL, value: formatDamage(bonusTotal) });
+  }
+  const energyRegen = modifiers.find(isEnergyRegen)?.info;
+  if (energyRegen && energyRegen.factor > 0) {
+    // Energy Regen scales the running score, so it brackets a bonus added before it
+    if (bonusTotal > 0) tokens = [{ kind: 'op', text: '(' }, ...tokens, { kind: 'op', text: ')' }];
     tokens.push(
-      { kind: 'op', text: modifier.damage < 0 ? '−' : '+' },
-      { kind: 'term', label: modifier.name, value: formatDamage(Math.abs(modifier.damage)) },
+      { kind: 'op', text: '×' },
+      { kind: 'term', label: `Energy Regen ${formatPercentFigure(energyRegen.er)}% of ${formatPercentFigure(energyRegen.erTarget)}%`, value: energyRegen.factor.toFixed(3) },
     );
   }
   tokens.push({ kind: 'op', text: '=' }, { kind: 'term', label: 'Score', value: formatDamage(score), score: true });
@@ -125,6 +144,8 @@ interface BuildMoveBreakdownProps {
   elementIcon?: string;
   /** Stat icons keyed by `Stats.json` name, for the types that have a DMG Bonus stat */
   statIcons?: Record<string, string> | null;
+  /** Names and icons for the bonus score's sources, the payload's own name shows without one */
+  bonusSources?: BonusSources;
   onRetry: () => void;
 }
 
@@ -137,6 +158,7 @@ export const BuildMoveBreakdown: React.FC<BuildMoveBreakdownProps> = ({
   skillIcons,
   elementIcon,
   statIcons,
+  bonusSources,
   onRetry,
 }) => {
   // Row keys under the pointer or focus, joined into one string so re-entering the same target is a no-op update
@@ -200,22 +222,30 @@ export const BuildMoveBreakdown: React.FC<BuildMoveBreakdownProps> = ({
       .sort((a, b) => b.damage - a.damage);
   }, [breakdown.moves, isHealing]);
 
+  const bonuses = useMemo(() => modifiers
+    .filter((modifier) => modifier.damage > 0)
+    .map((modifier) => {
+      const kind = modifier.info?.kind;
+      const known = kind === 'set' || kind === 'echo' ? bonusSources?.[kind] : undefined;
+      return { key: modifier.key, damage: modifier.damage, source: known ?? { name: modifier.name } };
+    }), [bonusSources, modifiers]);
+  const bonusTotal = bonuses.reduce((sum, bonus) => sum + bonus.damage, 0);
+  const asideSlots = useMemo<RotationSlot[]>(() => {
+    const bonusSlot = buildBonusSlot(bonusTotal, bonuses.map((bonus) => bonus.source.name));
+    return bonusSlot ? [...rotation.statusSlots, bonusSlot] : rotation.statusSlots;
+  }, [bonusTotal, bonuses, rotation.statusSlots]);
+
   const stripSlots = useMemo<RotationSlot[]>(() => {
-    const { columnWidth } = layoutColumns(width, rotation.buttonSlots.length, rotation.statusSlots.length);
+    const { columnWidth } = layoutColumns(width, rotation.buttonSlots.length, asideSlots.length);
     return width > 0 && columnWidth < LABEL_MIN_COLUMN
       ? mergeSmallSlots(rotation.buttonSlots, rawDamage)
       : rotation.buttonSlots;
-  }, [rawDamage, rotation, width]);
+  }, [asideSlots, rawDamage, rotation, width]);
 
-  const bonuses = useMemo(
-    () => modifiers.filter((modifier) => modifier.damage > 0).map((modifier) => ({ key: modifier.key, color: STATUS_POSITIVE_COLOR, damage: modifier.damage })),
-    [modifiers],
-  );
-  const bonusTotal = bonuses.reduce((sum, bonus) => sum + bonus.damage, 0);
   const lostDamage = modifiers.reduce((sum, modifier) => (modifier.damage < 0 ? sum - modifier.damage : sum), 0);
-  const hasEnergyRegen = modifiers.some((modifier) => modifier.info?.kind === 'energy-regen');
+  const hasEnergyRegen = modifiers.some(isEnergyRegen);
   const hasStrip = !isHealing && rotation.buttonSlots.length + rotation.statusSlots.length > 0;
-  const ribbon = useMemo(() => buildRibbon(stripSlots, rotation.statusSlots, bonuses), [bonuses, rotation.statusSlots, stripSlots]);
+  const ribbon = useMemo(() => buildRibbon(stripSlots, asideSlots), [asideSlots, stripSlots]);
   const healSegments = useMemo(
     () => healSources.map((source) => ({ key: source.key, color: HEAL_COLOR, damage: source.damage })),
     [healSources],
@@ -257,6 +287,7 @@ export const BuildMoveBreakdown: React.FC<BuildMoveBreakdownProps> = ({
   }, [elementIcon, skillIcons, statIcons, statusTypes]);
 
   const slotLabel = useCallback((slot: RotationSlot): string => {
+    if (slot.kind === 'bonus') return `${slot.label}, ${formatSigned(slot.damage)} from ${slot.names.join(' and ')}`;
     const figures = `${formatDamage(slot.damage)} damage, ${formatShare(slot.damage, rawDamage)} share`;
     if (slot.kind === 'merged') {
       return `Moves ${slot.firstCast}-${slot.firstCast + slot.count - 1}: ${slot.names.join(', ')}, ${figures}`;
@@ -269,8 +300,34 @@ export const BuildMoveBreakdown: React.FC<BuildMoveBreakdownProps> = ({
     return `${position}: ${name}${slot.count > 1 ? ` ×${slot.count}` : ''}, ${sub}, ${figures}`;
   }, [movesByKey, rawDamage]);
 
+  const showBonus = useCallback((anchor: HTMLElement, placement: 'above' | 'below') => {
+    const rect = anchor.getBoundingClientRect();
+    const x = Math.min(Math.max(rect.left + (rect.width / 2), TOOLTIP_EDGE_MARGIN), window.innerWidth - TOOLTIP_EDGE_MARGIN);
+    const rows: TooltipState['rows'] = bonuses.map((bonus) => ({
+      key: bonus.key,
+      label: <BonusName source={bonus.source} />,
+      value: <BonusFigure damage={bonus.damage} base={rawDamage} />,
+    }));
+    if (bonuses.length > 1) {
+      rows.push({ key: 'total', label: 'Total', value: <BonusFigure damage={bonusTotal} base={rawDamage} /> });
+    }
+    setTooltip({
+      x,
+      y: placement === 'below' ? rect.bottom : rect.top,
+      placement,
+      tint: STATUS_POSITIVE_COLOR,
+      title: BONUS_LABEL,
+      subtitle: `Added on top of ${isHealing ? 'healing' : 'damage'}`,
+      rows,
+    });
+  }, [bonusTotal, bonuses, isHealing, rawDamage]);
+
   const showReadout = useCallback((slot: RotationSlot, anchor: HTMLElement, placement: 'above' | 'below' = 'above') => {
     setHover(slot.rowKeys);
+    if (slot.kind === 'bonus') {
+      showBonus(anchor, placement);
+      return;
+    }
     const rect = anchor.getBoundingClientRect();
     const x = Math.min(Math.max(rect.left + (rect.width / 2), TOOLTIP_EDGE_MARGIN), window.innerWidth - TOOLTIP_EDGE_MARGIN);
     const move = movesByKey.get(slot.rowKeys[0]);
@@ -290,7 +347,7 @@ export const BuildMoveBreakdown: React.FC<BuildMoveBreakdownProps> = ({
     const range = castRangeLabel(slot, rotation.buttonCastCount);
     if (range) rows.push({ key: 'moves', label: slot.count > 1 ? 'Moves' : 'Move', value: range });
     setTooltip({ x, y: placement === 'below' ? rect.bottom : rect.top, placement, tint: slot.color, title, subtitle, rows });
-  }, [movesByKey, rawDamage, rotation.buttonCastCount, setHover]);
+  }, [movesByKey, rawDamage, rotation.buttonCastCount, setHover, showBonus]);
 
   const hideReadout = useCallback(() => {
     setHover(null);
@@ -332,13 +389,13 @@ export const BuildMoveBreakdown: React.FC<BuildMoveBreakdownProps> = ({
     return () => window.clearTimeout(timer);
   }, [expanded, foldOpen]);
 
-  const slotCount = stripSlots.length + rotation.statusSlots.length;
+  const slotCount = stripSlots.length + asideSlots.length;
   const stepMs = Math.min(26, 320 / Math.max(1, slotCount));
   // Bars grow with the ribbon and no later than 250ms in, since the figures are readable before their bars exist
   const barMotion = { playing, baseDelay: Math.min(250, Math.round(slotCount * stepMs) + 120) };
   const sharesNote = `Shares are of ${isHealing ? 'healing' : 'damage'}, before ${[
     hasEnergyRegen ? 'Energy Regen' : null,
-    bonusTotal > 0 ? 'score bonuses' : null,
+    bonusTotal > 0 ? 'bonus score' : null,
   ].filter(Boolean).join(' and ') || 'score modifiers'}`;
 
   return (
@@ -399,6 +456,7 @@ export const BuildMoveBreakdown: React.FC<BuildMoveBreakdownProps> = ({
               <ScoreEquation
                 rawLabel={isHealing ? 'Healing' : 'Damage'}
                 raw={rawDamage}
+                bonusTotal={bonusTotal}
                 modifiers={modifiers}
                 score={totalScore}
               />
@@ -410,7 +468,7 @@ export const BuildMoveBreakdown: React.FC<BuildMoveBreakdownProps> = ({
               <RotationStrip
                 width={width}
                 buttonSlots={stripSlots}
-                statusSlots={rotation.statusSlots}
+                asideSlots={asideSlots}
                 ribbon={ribbon}
                 lostDamage={lostDamage}
                 highlight={highlight}
@@ -428,7 +486,21 @@ export const BuildMoveBreakdown: React.FC<BuildMoveBreakdownProps> = ({
 
           {isHealing && healSegments.length > 0 && (
             <div className="mt-3.5">
-              <ProfileBar segments={healSegments} bonuses={bonuses} lostDamage={lostDamage} playing={playing} />
+              <ProfileBar
+                segments={healSegments}
+                bonusTotal={bonusTotal}
+                lostDamage={lostDamage}
+                onSegmentEnter={(key) => {
+                  setTooltip(null);
+                  setHover([key]);
+                }}
+                onBonusEnter={(anchor) => {
+                  setHover(null);
+                  showBonus(anchor, 'below');
+                }}
+                onSegmentLeave={hideReadout}
+                playing={playing}
+              />
             </div>
           )}
 
@@ -471,14 +543,24 @@ export const BuildMoveBreakdown: React.FC<BuildMoveBreakdownProps> = ({
 
           {modifiers.length > 0 && (
             <div className="mt-2.5 flex flex-wrap justify-between gap-x-3 gap-y-1.5 text-xs text-text-primary/55">
-              <span className="flex flex-wrap gap-x-4 gap-y-1">
-                {modifiers.map((modifier) => (
+              <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                {bonuses.length > 0 && (
+                  <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span aria-hidden className="inline-block h-2 w-3" style={{ background: STATUS_POSITIVE_COLOR }} />
+                      {BONUS_LABEL}
+                    </span>
+                    {bonuses.map((bonus) => (
+                      <span key={bonus.key} className="inline-flex items-center gap-1.5">
+                        <BonusName source={bonus.source} />
+                        <b className={`${FIGURE} font-normal text-text-primary`}>{formatSigned(bonus.damage)}</b>
+                      </span>
+                    ))}
+                  </span>
+                )}
+                {modifiers.filter((modifier) => modifier.damage < 0).map((modifier) => (
                   <span key={modifier.key} className="inline-flex items-center gap-1.5">
-                    <span
-                      aria-hidden
-                      className="inline-block h-2 w-3"
-                      style={{ background: modifier.damage < 0 ? HATCH : STATUS_POSITIVE_COLOR }}
-                    />
+                    <span aria-hidden className="inline-block h-2 w-3" style={{ background: HATCH }} />
                     <b className={`${FIGURE} font-normal text-text-primary`}>{formatSigned(modifier.damage)}</b>
                     <span>
                       from {modifier.info?.kind === 'energy-regen'

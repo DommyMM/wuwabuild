@@ -12,8 +12,9 @@ import { RegionBadge } from '@/lib/regionBadge';
 import { resolveCharacterBaseScaling } from './statColumns';
 import { BuildExpandedEchoPanels } from './BuildExpandedEchoPanels';
 import { buildSubstatSummary } from './substatSummary';
+import { BONUS_LABEL } from './moveBreakdown/model';
 import { ErrorBanner } from '@/components/ui/ErrorBanner';
-import { HoverCard, HoverCardDescription } from '@/components/ui/HoverCard';
+import { HoverCard, HoverCardDescription, HoverCardTable } from '@/components/ui/HoverCard';
 
 const POSITIVE_COLOR = STATUS_POSITIVE_COLOR;
 const NEGATIVE_COLOR = STATUS_NEGATIVE_COLOR;
@@ -211,6 +212,7 @@ export const BuildOptimalityPanel: React.FC<BuildOptimalityPanelProps> = ({
     if (selectedTier === 'low_roll') return data.lowRoll;
     return data.standardized;
   }, [data, selectedTier]);
+  const bonusModifiers = selectedRef.scoreModifiers.filter((modifier) => modifier.delta > 0);
 
   const selectedSetIds = useMemo(
     () => selectedRef.setPattern.map((value) => Number.parseInt(value, 10)).filter((value) => Number.isFinite(value)),
@@ -407,7 +409,7 @@ export const BuildOptimalityPanel: React.FC<BuildOptimalityPanelProps> = ({
       <div key={selectedTier} className="lb-tier-swap space-y-4 px-3 py-3 sm:px-4">
         {/* One line, since the selected card already names the tier and its score, leaving only what varies:
             the ER target (red below it where ER scaling costs score, green at or above where surplus costs nothing),
-            any team-facing score modifiers, and the set chips at the far end */}
+            the bonus score with its sources on hover, and the set chips at the far end */}
         <section aria-labelledby={`${panelId}-summary`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <h4 id={`${panelId}-summary`} className="sr-only">{TIER_META[selectedTier].label} loadout</h4>
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
@@ -423,12 +425,32 @@ export const BuildOptimalityPanel: React.FC<BuildOptimalityPanelProps> = ({
                 </span>
               </span>
             )}
-            {selectedRef.scoreModifiers.map((modifier) => (
+            {bonusModifiers.length > 0 && (
+              <HoverCard
+                title={BONUS_LABEL}
+                tint={POSITIVE_COLOR}
+                width="sm"
+                placement="bottom"
+                triggerClassName="flex items-center gap-1.5"
+                body={(
+                  <div className="text-xs">
+                    <HoverCardTable rows={bonusModifiers.map((modifier) => ({ key: modifier.key, label: modifier.name, value: `+${fmtScore(modifier.delta)}` }))} />
+                  </div>
+                )}
+              >
+                <span aria-hidden="true" className="pr-1.5 text-text-primary/25">·</span>
+                <span className="text-text-primary/55">{BONUS_LABEL}</span>
+                <span className="shrink-0 font-semibold tabular-nums" style={{ color: POSITIVE_COLOR }}>
+                  +{fmtDelta(bonusModifiers.reduce((sum, modifier) => sum + modifier.delta, 0))}
+                </span>
+              </HoverCard>
+            )}
+            {selectedRef.scoreModifiers.filter((modifier) => modifier.delta < 0).map((modifier) => (
               <span key={modifier.key || modifier.name} className="flex items-center gap-1.5">
                 <span aria-hidden="true" className="pr-1.5 text-text-primary/25">·</span>
                 <span className="text-text-primary/55">{modifier.name}</span>
-                <span className="shrink-0 font-semibold tabular-nums" style={{ color: modifier.delta >= 0 ? POSITIVE_COLOR : NEGATIVE_COLOR }}>
-                  {modifier.delta >= 0 ? '+' : '−'}{fmtDelta(Math.abs(modifier.delta))}
+                <span className="shrink-0 font-semibold tabular-nums" style={{ color: NEGATIVE_COLOR }}>
+                  −{fmtDelta(Math.abs(modifier.delta))}
                 </span>
               </span>
             ))}

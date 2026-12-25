@@ -22,8 +22,9 @@ interface RotationStripProps {
   /** Measured container width, nothing is drawn until it is known */
   width: number;
   buttonSlots: RotationSlot[];
-  statusSlots: RotationSlot[];
-  /** The ribbon's segments in order: casts, status damage, score bonuses */
+  /** Slots after the divider: status damage, then the bonus */
+  asideSlots: RotationSlot[];
+  /** The ribbon's segments in order: casts, status damage, the bonus */
   ribbon: RibbonSegment[];
   /** Score removed by penalties (Energy Regen), hatched over the ribbon's end */
   lostDamage: number;
@@ -49,7 +50,7 @@ function discFor(columnWidth: number): { className: string; size: number } {
 export const RotationStrip: React.FC<RotationStripProps> = ({
   width,
   buttonSlots,
-  statusSlots,
+  asideSlots,
   ribbon,
   lostDamage,
   highlight,
@@ -62,8 +63,8 @@ export const RotationStrip: React.FC<RotationStripProps> = ({
   skillIcons,
   elementIcon,
 }) => {
-  const slots = [...buttonSlots, ...statusSlots];
-  const { columns, dividerX, columnWidth } = layoutColumns(width, buttonSlots.length, statusSlots.length);
+  const slots = [...buttonSlots, ...asideSlots];
+  const { columns, dividerX, columnWidth } = layoutColumns(width, buttonSlots.length, asideSlots.length);
   const showLabels = columnWidth >= LABEL_MIN_COLUMN;
   const disc = discFor(columnWidth);
   const slotHeight = disc.size + (showLabels ? CAPTION_BAND : 8);
@@ -100,7 +101,6 @@ export const RotationStrip: React.FC<RotationStripProps> = ({
   // Each slot's segments on the ribbon, in cast order, for its leader
   const slotSpans = new Map<string, Span[]>();
   ribbon.forEach((segment, index) => {
-    if (!segment.slotId) return;
     slotSpans.set(segment.slotId, [...(slotSpans.get(segment.slotId) ?? []), spans[index]]);
   });
   const dropTop = (slot: RotationSlot) => (showLabels
@@ -149,8 +149,8 @@ export const RotationStrip: React.FC<RotationStripProps> = ({
             key={slot.id}
             type="button"
             aria-label={slotLabel(slot)}
-            aria-controls={slot.rowKeys.length === 1 ? rowDomId(slot.rowKeys[0]) : undefined}
-            className={`group absolute top-0 flex cursor-pointer flex-col items-center transition-opacity duration-150 focus-visible:outline-none motion-reduce:transition-none ${dimmed ? 'opacity-35' : ''}`}
+            aria-controls={slot.kind !== 'bonus' && slot.rowKeys.length === 1 ? rowDomId(slot.rowKeys[0]) : undefined}
+            className={`group absolute top-0 flex flex-col items-center transition-opacity duration-150 focus-visible:outline-none motion-reduce:transition-none ${slot.kind === 'bonus' ? 'cursor-default' : 'cursor-pointer'} ${dimmed ? 'opacity-35' : ''}`}
             style={{ left: column.x, width: column.w, height: slotHeight }}
             onClick={() => onSlotClick(slot)}
             onPointerEnter={(event) => {
@@ -209,7 +209,7 @@ export const RotationStrip: React.FC<RotationStripProps> = ({
       >
         {ribbon.map((segment, index) => {
           const span = spans[index];
-          const slot = segment.slotId ? slotById.get(segment.slotId) : undefined;
+          const slot = slotById.get(segment.slotId);
           const lit = slot ? highlight.hovered(slot.rowKeys) : false;
           const dimmed = slot ? highlight.typeActive && !highlight.typeOn(slot.rowKeys) : false;
           return (

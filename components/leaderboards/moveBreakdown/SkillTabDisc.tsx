@@ -35,6 +35,8 @@ function Glyph({ kind }: { kind: string }) {
       return <svg {...common}><circle cx="9" cy="12" r="5" /><circle cx="15" cy="12" r="5" /></svg>;
     case 'weapon':
       return <svg {...common}><path d="M5 19L17 7M14.5 4.5L19.5 4.5L19.5 9.5M7.5 13.5l3 3M4 20l1.8-.6-1.2-1.2z" /></svg>;
+    case 'bonus':
+      return <svg {...common}><path d="M12 5v14M5 12h14" /></svg>;
     case 'merged':
       return <svg {...common}><path d="M6 8h12M6 12h12M6 16h12" /></svg>;
     case 'mixed':

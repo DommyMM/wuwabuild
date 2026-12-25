@@ -6,12 +6,13 @@ type ProfileSegment = { key: string; color: string; damage: number };
 interface ProfileBarProps {
   /** Part-to-whole pieces of move damage, by scored type or by heal source */
   segments: ProfileSegment[];
-  /** Positive score bonuses, drawn after the move damage */
-  bonuses: ProfileSegment[];
+  /** Bonus score, drawn after the healing as one piece */
+  bonusTotal: number;
   /** Score removed by penalties (Energy Regen), hatched over the bar's end */
   lostDamage: number;
   isDimmed?: (key: string) => boolean;
   onSegmentEnter?: (key: string) => void;
+  onBonusEnter?: (anchor: HTMLElement) => void;
   onSegmentLeave?: () => void;
   playing: boolean;
 }
@@ -19,14 +20,15 @@ interface ProfileBarProps {
 /** One thin part-to-whole bar, the same shape the home hero draws from the same type totals */
 export const ProfileBar: React.FC<ProfileBarProps> = ({
   segments,
-  bonuses,
+  bonusTotal,
   lostDamage,
   isDimmed,
   onSegmentEnter,
+  onBonusEnter,
   onSegmentLeave,
   playing,
 }) => {
-  const total = [...segments, ...bonuses].reduce((sum, segment) => sum + Math.max(0, segment.damage), 0);
+  const total = segments.reduce((sum, segment) => sum + Math.max(0, segment.damage), 0) + bonusTotal;
   const lostPercent = total > 0 && lostDamage > 0 ? Math.min(100, (lostDamage / total) * 100) : 0;
 
   return (
@@ -46,13 +48,15 @@ export const ProfileBar: React.FC<ProfileBarProps> = ({
           }}
         />
       ))}
-      {bonuses.map((bonus) => (
+      {bonusTotal > 0 && (
         <span
-          key={bonus.key}
           className="block h-full min-w-0.5 rounded-[1px]"
-          style={{ flexGrow: Math.max(0, bonus.damage), flexBasis: 0, backgroundColor: STATUS_POSITIVE_COLOR }}
+          style={{ flexGrow: bonusTotal, flexBasis: 0, backgroundColor: STATUS_POSITIVE_COLOR }}
+          onPointerEnter={(event) => {
+            if (event.pointerType === 'mouse') onBonusEnter?.(event.currentTarget);
+          }}
         />
-      ))}
+      )}
       {lostPercent > 0 && (
         <span
           className="pointer-events-none absolute -top-0.75 -bottom-0.75 right-0 rounded-r-xs border-l-2 border-text-primary"

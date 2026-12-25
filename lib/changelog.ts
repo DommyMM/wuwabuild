@@ -14,6 +14,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
     {
+        date: '2026-12-24',
+        changes: [
+            {
+                kind: 'improved',
+                text: 'Anna S0 now counts what her support sets and main echo add to the team, with a 105% Energy Regen target',
+            },
+            {
+                kind: 'improved',
+                text: 'Move breakdown now shows set and echo bonuses as one Bonus score, with its sources on hover',
+            },
+        ],
+    },
+    {
         date: '2026-12-23',
         changes: [
             {

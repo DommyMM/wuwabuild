@@ -67,8 +67,17 @@ target, 3 of the 72 top builds, so everywhere else damage and Score are the same
 `modifier: true` turn it into "Damage × … = Score" in payload order, the result keeping "Score" because
 that is the number in the board's column. The backend applies modifiers in sequence against the running
 score: Energy Regen is a `×` term labelled from `modifierInfo` and never parsed from the name, set, echo
-and bonus modifiers are additive terms, and a factor following an additive term wraps what precedes it in
+and bonus modifiers sum into one "Bonus score" term, and Energy Regen after it wraps what precedes it in
 parentheses.
+
+### Bonus score
+
+Every additive modifier reads as one thing on every character, so a healer's set weight and Anna's damage
+for Aemeath look alike. It is one slot after the dashed divider (a plus glyph with a teal arc), one teal
+ribbon segment and one header term. The hover card and the line under "Considered as" list the sources,
+and the card gives each one's percentage of the build's own damage or healing. A source shows the game's icon and name, read off the build: a set bonus needs five pieces and an echo
+bonus the main slot, so the build settles both and the payload's own name is only a fallback. The slot has
+no row to open, so a click does nothing. The Theoretical bench shows the same term with its sources on hover.
 
 ### Rotation
 
@@ -83,9 +92,9 @@ ring with the same arc, while echo, set, weapon and mixed get neutral glyphs.
 
 Under the captions runs one 12px ribbon in the same order, one segment per cast sized by its damage
 (`buildRibbon` and `layoutRibbon`: 2px gaps, a 2px floor so no cast disappears, edges snapped to whole
-pixels so every segment renders the same height), then status damage, then score bonuses, with penalties
-hatched over the end. Status damage starts after a 6px break, the ribbon's version of the strip's divider,
-because it is dealt alongside the casts and a cast gap would place it after the last move.
+pixels so every segment renders the same height), then status damage, then the bonus score, with penalties
+hatched over the end. Status damage and the bonus each start after a 6px break, the ribbon's version of
+the strip's divider, because neither is a move and a cast gap would place it after the last one.
 
 The strip and the ribbon are two axes on purpose: equal columns keep every cast legible, proportional
 segments keep the weights honest, and the hover link joins them.
