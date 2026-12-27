@@ -17,6 +17,22 @@ export const CHANGELOG: ChangelogEntry[] = [
         date: '2026-12-27',
         changes: [
             {
+                kind: 'new',
+                text: 'Danjin Hypercarry leaderboard with Phrolova and Shorekeeper',
+            },
+            {
+                kind: 'improved',
+                text: 'Danjin Sub-DPS bonus score raised for Moonlit Clouds and Impermanence Heron and added for Midnight Veil, so support sets now lead',
+            },
+            {
+                kind: 'improved',
+                text: 'Denia leaderboards now give bonus score for Chromatic Foam and Reel of Spliced Memories, and her echo bonus is lower and shared with Voidwing Moth',
+            },
+            {
+                kind: 'fixed',
+                text: "Cantarella's Diffusion no longer keeps swap-in buffs after she leaves the field",
+            },
+            {
                 kind: 'fixed',
                 text: 'Fixed some echoes importing with an ATK% main stat instead of HP%, and corrected affected builds',
             },
