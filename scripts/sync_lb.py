@@ -1258,7 +1258,8 @@ _RE_ECHO_DMG_BONUS_BOOST = re.compile(
 # Group 1 is the value in "increases the DMG dealt ... by X%", group 2 in "DMG dealt ... is increased by X%"
 _RE_PARTY_DMG_INCREASE = re.compile(
     r"(?:increase[sd]?\s+the\s+DMG\s+dealt\b[^.]{0,100}\bby\s+(\d+(?:\.\d+)?)\s*%"
-    r"|DMG\s+dealt\b[^.]{0,100}\bis\s+increased\s+by\s+(\d+(?:\.\d+)?)\s*%)",
+    r"|DMG\s+dealt\b[^.]{0,100}\bis\s+increased\s+by\s+(\d+(?:\.\d+)?)\s*%"
+    r"|\bResonators\s+in\s+the\s+team\s+deal\s+(\d+(?:\.\d+)?)\s*%\s+more\s+DMG\b)",
     re.I,
 )
 
@@ -1489,6 +1490,10 @@ _SELF_SCOPE_RE = re.compile(
 )
 
 
+# "After the wielder inflicts X on a target, they gain 24% Fusion DMG Bonus" names the wielder one clause earlier
+_WIELDER_THEY_RE = re.compile(r"\b(the\s+wielder\s+[^,]+),\s+they\s+gain\b", re.I)
+
+
 def _self_scoped_clause_buffs(sentence: str) -> list[dict]:
     """Collect buffs from sub-clauses explicitly scoped to the wielder.
 
@@ -1496,6 +1501,7 @@ def _self_scoped_clause_buffs(sentence: str) -> list[dict]:
     The wielder clause's stats must not land on the party
     """
     excluded: list[dict] = []
+    sentence = _WIELDER_THEY_RE.sub(r"\1, the wielder gains", sentence)
     # A colon opens a named effect's payload, so "…from all Resonators in the team and gain the X effect: the wielder…" splits there
     # Flaming Clawprint's "grants all Resonators in the team 15% Fusion DMG Bonus and the caster 20% …" joins the two without a comma
     for clause in re.split(r",\s+(?:and\s+)?|;\s*|:\s+|\s+and\s+(?=the\s+(?:caster|wearer)\b)", sentence):
@@ -1657,7 +1663,7 @@ def _parse_party_scoped_buffs(text: str) -> list[dict]:
 
         # Generic "increases/increased DMG dealt by X%", as Spectrum Blaster and Lynae Liberation write it
         for m in _RE_PARTY_DMG_INCREASE.finditer(sentence):
-            val = float(m.group(1) if m.group(1) is not None else m.group(2))
+            val = float(next(g for g in m.groups() if g is not None))
             val = _capped_party_dmg_value(sentence, m.end(), val)
             _append_unique_party_buff(out, {"type": "elementalDMG", "value": val})
 
