@@ -20,6 +20,10 @@ export const CHANGELOG: ChangelogEntry[] = [
                 kind: 'fixed',
                 text: 'Fixed some echoes importing with an ATK% main stat instead of HP%, and corrected affected builds',
             },
+            {
+                kind: 'fixed',
+                text: 'Fixed empty echo slots importing as Vanguard Junrock, and some cards importing the wrong echo',
+            },
         ],
     },
     {
