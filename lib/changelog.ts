@@ -14,6 +14,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
     {
+        date: '2026-12-26',
+        changes: [
+            {
+                kind: 'improved',
+                text: 'Aemeath, Camellya, Suoming and S6 Cantarella leaderboards now use Anna as support',
+            },
+        ],
+    },
+    {
         date: '2026-12-24',
         changes: [
             {
