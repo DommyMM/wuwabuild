@@ -146,7 +146,8 @@ def _save_webp(raw: bytes, dest: Path, reencode: bool) -> None:
         return
     if cv2 is None or np is None:
         raise RuntimeError("cv2 + numpy required to re-encode non-WebP source to WebP")
-    img = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR)
+    # Alpha kept because the backend draws echo templates over the card's colour, and without it leftover colours become art
+    img = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_UNCHANGED)
     if img is None:
         raise RuntimeError("could not decode downloaded image")
     temp_path = dest.with_name(f".{dest.stem}.{os.getpid()}.tmp.webp")
