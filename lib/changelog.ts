@@ -40,6 +40,10 @@ export const CHANGELOG: ChangelogEntry[] = [
                 kind: 'fixed',
                 text: 'Fixed empty echo slots importing as Vanguard Junrock, and some cards importing the wrong echo',
             },
+            {
+                kind: 'fixed',
+                text: "Fixed outdated stats on older builds, mostly Brant's ATK and Hsin's Electro DMG",
+            },
         ],
     },
     {
