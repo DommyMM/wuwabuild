@@ -206,136 +206,84 @@ against Liberation under deuteranopia.
 
 ## Substat upgrades
 
-`BuildRerolls.tsx` with the model in `lib/rerolls.ts`. Which echoes are worth a transducer reroll, which lines
-to redraw on each, and which stats to keep, one band per echo. `lb/docs/rerolls.md` is canonical for the
-transducer rule and the response shape.
-
-A result replaces the line it lands on, so each gain is net of what that line was worth, and a stat the echo
-already holds on another line never appears.
+`BuildRerolls.tsx` with the model in `lib/rerolls.ts`: one list of what to do with a player's echoes for this
+build, bag echoes included, where opening a row plans its reroll in place. `lb/docs/rerolls.md` is canonical
+for the transducer rule, useful lines and the response shapes.
 
 ### Model
 
-A way to roll is one of the endpoint's shapes: the lines redrawn together on one echo, the rest locked, and so
-the cost of a roll. An echo's band takes its way with the most mean gain per transducer, counting every line
-the roll redraws, and keeps the echo's other ways for the hover card.
+`BuildSimulationSection.tsx` loads two routes together: the report for the build's own lines and the stat
+ladders, and the projects for every reroll lb prices on worn and bag echoes.
 
-A target is one stat the way can land, from its lowest gaining roll to the top roll: the gain and the rank at
-each end, and the transducers spent on average until a roll lands it at a gaining roll, its cost a roll over
-the chance. On a way of several lines a target's gains and ranks are the stat landing with the other lines
-landing nothing, so they are a floor.
-
-Only what is worth a transducer is kept:
-
-- A target averages at most 100 transducers (`TRANSDUCER_LIMIT`), the line past which a reroll is not
-  recommended, and its best roll gains at least 0.2% of Score (`STAT_FLOOR`)
-- An echo averages at least 1% of Score per 100 transducers. When its best way lists no target the next way is
-  tried, since a way can average well on results too rare to list
-- An echo short of five lines fills its next one by tuning, which spends no transducer and cannot be
-  cancelled, so it costs 0 and skips both limits
-- With nothing to show the panel says no upgrade averages under 100 transducers
+- An echo gets one row, in the slot where a transducer adds most, so a bag echo that fits two slots is not
+  listed twice
+- A row leads with its best reroll by mean gain per transducer, and rows sort by the same figure
+- A reroll that gives up useful lines of a worn echo over several accepted rolls can leave the build weaker
+  until it is done, though often one stat short is already ahead. It stays inside its row, marked, and leads
+  only when the echo has nothing safer
+- A bag echo never carries that mark, since the build keeps wearing the old echo until the new one is ready
+- Free changes come first: a bag echo that already beats the worn one, then an empty line to tune
+- The list opens on the best row of each slot, since a slot holds one echo, and the rest sit behind one button
+- A gain counts from the best echo the player can wear in that slot already, so a reroll never claims what a
+  free swap brings
 
 ### Layout
 
-One framed table the full width of the row, a band per echo. The build row above prints the current Score
-and rank, so the panel shows changes only.
-
-The left side follows the game's modification screen: the echo, the lines to reroll, an arrow, the stats to
-keep. The game asks "Keep these new stats?" after every roll, and a target is the answer, so Confirm when one
-lands at its roll or higher. Three figure columns follow: % gain, Rank and Avg. transducers. The reroll
-column holds to its content, so every arrow sits right after its lines. Spare width goes to the echo name
-first, since it alone can wrap, and what is left spreads across the other columns rather than opening one gap
-before the figures.
-
-- Bands with an empty line to tune come first, then the rest by mean gain per transducer. That figure prints
-  under the echo name as a share of Score, so the order explains itself without a column
-- Gains print as shares of Score. Top Scores run from 23k on healing boards to 12M, so one Score gain reads as
-  nothing on one board and everything on another
-- Avg. transducers is the table's cost, since it counts both the chance and the 1 to 3 transducers a roll.
-  Chance beside it said the same thing twice, so a roll's own chance lives in the card
-- The name holds one line between 144 and 360px and ends in an ellipsis where the table lacks room, with the
-  full name on hover. A scrolling name showed a fragment at rest, one that scrolled only on hover hid the name
-  until then, and a two-line name sat against the top of a row built for one
-- The frame scrolls rather than clips, so long translations never hide a column. While it scrolls the echo
-  column pins, the far edge fades while more sits past it, and the pinned edge casts a shadow once columns
-  pass under it
-- A way redraws one to four lines and locks the rest: 3 transducers a roll for one line, 2 for two, 1 for
-  three or four. A way of several lines prints them as the tile does, icon and roll joined by a plus, since
-  three names overflow
-- Keep names single stats from their lowest gaining roll, "8.6%+". A stat that gains alone is enough to
-  confirm and whatever lands beside it only adds, and on the listed ways nearly every result that gains holds
-  one. Later targets take "or" in the arrow's slot, since they land from the same roll
-- Rank runs from the rank at the lowest gaining roll to the rank at the top roll, "#5–#2", so a rank only the
-  higher rolls reach shows without a roll suffix. A climb is green and an unchanged rank prints quietly
-- Hovering a band outlines its echo tile, through `data-reroll-echo` on the band and `group/expanded` on the
+- The row reads as the game's modification screen: the lines to reroll, an arrow, the stats to accept. Each
+  accepted stat sits on the line it is shown against, though the game may land it on any of the open ones
+- Three figures follow: mean gain as a share of Score, Rank only when some row climbs, and average transducers.
+  Score itself is not printed, since top Scores run from 23k on healing boards to 12M
+- The panel is a size container. Under 56rem the columns stack and each figure prints its own name, and full
+  stat names show from 84rem, where they fit
+- A reroll that costs Energy Regen says so on its row, because the Score does not always count the loss
+- Gain tint scales to the strongest reroll and not to a free swap, which would grey out every other row
+- Pointing at a row outlines its echo tile, through `data-reroll-echo` on the row and `group/expanded` on the
   shell both sit in, so no state is shared
-- The line and the target share one grammar, icon, name and roll, so the left side reads as one sentence.
-  Name and roll are one face on one baseline and differ only in colour
-- The reroll cell opens a card on why these lines: the lock in the game's words, the cost of a roll and the
-  mean gain per transducer, then the echo's other ways with theirs
-- Every target opens a card listing every roll of the stat, even where all score alike. Its subtitle names the
-  lines and the echo. It opens with the lock and the cost of a roll, and a way of several lines adds that the
-  gains count the other lines landing nothing. Then a row per roll: the roll beside its tile tier swatch, its
-  own chance, the transducers until it or higher lands, the Score gain with its share, and the rank. A roll that
-  does not gain stays listed, dimmed, and an average past the limit prints quietly
-- Keep and Avg. transducers carry their definitions in header tooltips
-- Rows are a fixed height and spanning cells hold their content to the first row, so a band keeps one rhythm
-  whether it has one target or three
 
 ### Workbench
 
-`RerollWorkbench.tsx`, opened from the strip above the table. The table answers what is worth a transducer, the
-workbench prices a reroll the reader sets up by hand, one echo at a time.
+`RerollWorkbench.tsx`, under the row it belongs to. It opens on the reroll the row names, and every choice is
+one cached request to lb's target endpoint. The last priced reroll stays on screen, dimmed and with the lines it
+was priced for, while the next loads.
 
-- The strip prints the build's useful lines and one button per echo with its own count. A line is useful by
-  its stat, never its roll, and lb decides it (`lb/docs/rerolls.md`, Line worth)
-- A button opens the workbench under the strip and outlines its tile on hover like a band does. An echo short
-  of five lines takes no transducer, so its button is disabled
-- It opens on the echo's listed upgrade when the table has one, rerolling the lines that way rerolls with its
-  first target wanted. Otherwise every line that is not useful is rerolled and nothing is wanted
-- The left side lists the substats as the game does: icon, full stat name, roll at the right. Each line has
-  one control, Reroll into, the editor's stat select. Keep leaves the line locked, Any stat rerolls it, and a
-  stat names what to land with the gain it would bring beside it. No line carries a lock of its own
-- A wanted stat opens its rolls under the line as the tiles draw a roll, tier colour on a dark chip. The roll
-  picked is the lowest that counts, rolls under it dim, and the picked chip takes the gold wash
-- A reroll keeps and redraws at least one line each. The last kept line's select is disabled, and with every
-  line kept the readout asks for a line. Keeping a line drops a want that names its stat
-- Every choice is one cached request to lb's target endpoint. The last priced state stays on screen, dimmed,
-  while the next loads
-- With a stat wanted the readout repeats the table's three figures, % gain, Rank and Avg. transducers, then
-  `RerollWithinChart.tsx` and the rolls to make in order
-- The chart is the chance the reroll has landed within a spend, a step for every roll bought, out to 120
-  transducers on every target so two targets compare by eye. The 25, 50 and 100 budgets are labelled on the
-  curve, the average is marked where its label clears them, and a pointer or the arrow keys read any spend.
-  The curve is the gold the stat comparison draws the build in, on the same neutral chrome
-- With nothing wanted the readout lists what a rerolled line can land that gains, strongest first: the span
-  of its gain as a bar on one scale and the chance a roll lands it. A row sets that stat as the want
-- A kept line that is not useful prints what keeping it passes on. Keep is the reader's override, so it is
-  priced and never hidden
-
-Dropped from the workbench:
-
-- A lock icon per line with gold outlines on kept lines: read as bolted on, and the lock is implied by Keep
-- A Worth column beside each line: a second percentage next to the roll read as ambiguous
-- Short stat names: the row has the room for the full name
+- The control is a short list of ways to roll the echo, drawn as radio options because a plain table row did not
+  read as clickable. It offers the best value under the row's cost, the row's own, the best value over it, and
+  the most gain at any cost
+- A way of several stats prints as the echo tiles do, icon and roll. The roll always shows, since ATK and ATK%
+  share an icon
+- "Set your own" is the last option and opens the lines: a press locks or opens one, and only an open line shows
+  a picker for the stat to land and the lowest roll to accept. A reroll locks and redraws at least one line each,
+  so the last locked line cannot be opened
+- Beside the ways: what the reroll gains, what it costs, and the chance of having it after 10, 25, 50 and 100
+  transducers
+- "How to roll it" draws the plan as the game's lock screen, on the cards the reroll history uses
+  (`components/echo/EchoFlow.tsx`): the echo now with its locks, then one card per roll to repeat. Gold is what
+  to accept, a lock is what stays, and Later is a wanted stat not worth a lock yet
+- lb's plan is a tree with one entry per set of stats landed. The cards follow its likeliest path, and a note
+  covers another branch only where its advice is more than taking whatever is missing
+- A plan of several steps prints under each card where the build stands if the player stops there, since a few
+  steps in is often below where it started. Each gold line gets its own row by name, because a stat's icon
+  beside a loss read as losing that stat. An "or" after a gold line says either is enough. A stat landed alone is
+  priced by the target already on screen, and larger sets each take one more target request
+- With nothing wanted the readout lists what an open line can land that gains, and a row there sets it as wanted
 
 Forms tried and dropped, so do not bring them back:
 
+- A table of upgrades with a separate echo strip and workbench above it: two surfaces answered one question,
+  and nothing said which to read
+- A curve of the chance by transducers spent: a reader wants the chance at a budget, which four figures give
+- Hover cards holding a roll's odds and an echo's other ways: hidden from touch, and the open row holds both
 - Results as columns: four header rows before the first figure, and it scrolled sideways
-- A table with Redraw, Cost and Lands columns: the line and its target sat far apart with a number between
-- A flat list under a "Now" row: read as plain and empty
-- Five columns under the echo tiles: 230px truncated the names, forced two lines per target, repeated an
-  echo with two lines, and position alone never said which echo a panel was about
-- A ranked list opening into one cell per roll: four figures in each of 32 cells in six roll-tier colours
+- Five columns under the echo tiles: 230px truncated the names, and position alone never said which echo a
+  panel was about
+- One cell per roll: four figures in each of 32 cells in six roll-tier colours
 - A Cost per 1% column: 1% is an arbitrary upgrade, so the price named no result a player could aim for
-
-### Colour
-
-Everything is neutral except the gain, on the green ramp (`statusRampColor`) scaled to the strongest target
-on the build, and an improved rank at the ramp's top. Roll-tier colours appear only as the swatch beside each
-roll in the card, since the low tiers' browns read as muddy text when they coloured the figure.
-
-Once loaded, the payload's Score is the figure the other panels print (`scoreBaseDamage`), because the
-endpoint recomputes it rather than reading the stored row.
+- Gold outlines on kept lines: read as bolted on
+- The line editor as the first control, with a select on every line: four of five only said Lock, and the ways
+  beside it were not seen as clickable
+- The plan as sentences: wordy, and a plan of four stats filled a paragraph
+- A Worth column beside each line: a second percentage next to the roll read as ambiguous
+- Short stat names in the workbench: the row has the room for the full name
 
 ## Reference benchmark
 

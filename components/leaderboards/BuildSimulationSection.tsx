@@ -8,10 +8,10 @@ import { useGameData } from '@/contexts/GameDataContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { getBuildSetCounts } from '@/lib/calculations/setSummary';
 import { Character } from '@/lib/character';
-import { getBoardDistribution, getBoardOptimality, getBuildMoves, getBuildRerolls, getBuildStandings, isHealTrackKey, LBBoardDistribution, LBBoardOptimality, LBBuildDetailEntry, LBMoveEntry, LBRerolls, LBStandingEntry } from '@/lib/lb';
+import { getBoardDistribution, getBoardOptimality, getBuildMoves, getBuildRerollProjects, getBuildRerolls, getBuildStandings, isHealTrackKey, LBBoardDistribution, LBBoardOptimality, LBBuildDetailEntry, LBMoveEntry, LBStandingEntry } from '@/lib/lb';
 import { BonusSources, BuildMoveBreakdown } from './BuildMoveBreakdown';
 import { BuildStatDistribution } from './BuildStatDistribution';
-import { BuildRerolls } from './BuildRerolls';
+import { BuildRerolls, RerollData } from './BuildRerolls';
 import { BuildStandingsTable } from './BuildStandingsTable';
 import { ScoringMode } from './constants';
 import { RegionBadge } from '@/lib/regionBadge';
@@ -147,10 +147,16 @@ export const BuildSimulationSection: React.FC<BuildSimulationSectionProps> = ({
     fetch: (signal) => getBuildMoves(buildId, activeWeaponId, activeTrackKey, signal),
     errorMessage: transportError('Failed to load move breakdown.'),
   });
-  const rerollsResource = useKeyedResource<LBRerolls | null>({
+  const rerollsResource = useKeyedResource<RerollData | null>({
     key: boardKey,
     enabled: isExpanded && isUpgradesOpen && hasBoardContext,
-    fetch: (signal) => getBuildRerolls(buildId, activeWeaponId, activeTrackKey, signal),
+    fetch: async (signal) => {
+      const [report, projects] = await Promise.all([
+        getBuildRerolls(buildId, activeWeaponId, activeTrackKey, signal),
+        getBuildRerollProjects(buildId, activeWeaponId, activeTrackKey, signal),
+      ]);
+      return report && projects && { report, projects };
+    },
     errorMessage: transportError('Failed to load substat upgrades.'),
   });
   const optimalityResource = useKeyedResource<LBBoardOptimality | null>({
@@ -179,8 +185,8 @@ export const BuildSimulationSection: React.FC<BuildSimulationSectionProps> = ({
   const rerolls = rerollsResource.data ?? null;
   const optimality = optimalityResource.data ?? null;
   // The rerolls payload recomputes the board Score, so once loaded it is the figure every panel prints
-  const scoreBaseDamage = rerolls && rerolls.score > 0
-    ? rerolls.score
+  const scoreBaseDamage = rerolls && rerolls.report.score > 0
+    ? rerolls.report.score
     : currentScoring === 'raw'
       ? undefined
       : baseDamage;

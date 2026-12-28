@@ -26,6 +26,10 @@ export const CHANGELOG: ChangelogEntry[] = [
             },
             {
                 kind: 'improved',
+                text: 'Substat upgrades is now one list that includes echoes in your bag, and each row opens to plan the reroll',
+            },
+            {
+                kind: 'improved',
                 text: 'Danjin Sub-DPS bonus score raised for Moonlit Clouds and Impermanence Heron and added for Midnight Veil, so support sets now lead',
             },
             {

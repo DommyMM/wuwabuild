@@ -482,6 +482,47 @@ export interface LBRerollWant {
   min: number;
 }
 
+/** One named result to reroll an echo to: lines locked throughout, and stats to land on the others */
+export interface LBRerollProject {
+  keep: number[]; // locked line positions
+  wants: LBRerollWant[];
+  transducers: number; // mean transducers until every wanted stat is held
+  scoreMean: number; // mean board Score once they are
+  energyRegen: number; // the build's Energy Regen % once done, counted at the lowest rolls
+  rank: number; // projected rank of scoreMean
+}
+
+/** An echo one player owns, as a reroll of it starts */
+interface LBRerollEcho {
+  echoKey: string; // empty for the build's own echo
+  echoId: string;
+  phantom: boolean;
+  lines: { name: string; value: number }[]; // substats by the name echo panels spell them with
+  slot: number; // 0-based echo slot it takes in the build
+}
+
+/** One echo in one slot with the rerolls worth making on it, cheapest first */
+export interface LBRerollCandidate extends LBRerollEcho {
+  energyRegen: number; // the build's Energy Regen % with the echo in the slot as it is
+  beat: number; // Score its projects must beat: the build's, or the slot's swap
+  projects: LBRerollProject[];
+}
+
+/** The owned echo that beats the build most in one slot as it is, with no reroll */
+export interface LBRerollSwap extends LBRerollEcho {
+  score: number;
+  rank: number;
+}
+
+/** What is worth rerolling for a build across the echoes in it and every other echo its player has stored */
+export interface LBRerollProjects {
+  score: number;
+  currentRank: number;
+  energyRegen: number; // the build's panel Energy Regen %
+  swaps: LBRerollSwap[];
+  candidates: LBRerollCandidate[]; // most added per transducer first
+}
+
 /** The roll to make while some wanted stats are already on the echo */
 export interface LBRerollPlanStep {
   holding: string[];
@@ -496,6 +537,7 @@ export interface LBRerollPlanStep {
 /**
  * One lock set of an echo priced, with the stats wanted on its open lines when any are named
  *
+ * - `score` is the build with the echo in its slot as it is, below the build's own for a weaker bag echo
  * - `shape.stats` lists every stat the open lines can land that moves the Score, gaining or not
  * - `keeps` are kept lines whose stat is not useful, each with the best stat that could take its place
  * - `wanted` is null when no stat is wanted
@@ -717,6 +759,52 @@ function parseRerollsPayload(payload: unknown): LBRerolls | null {
     echoes: (Array.isArray(payload.echoes) ? payload.echoes : []).filter(isRecord).map((echo) => ({
       echo: toFiniteNumber(echo.echo),
       lines: parseRerollLineValues(echo.lines),
+    })),
+  };
+}
+
+function parseRerollEcho(raw: Record<string, unknown>): LBRerollEcho {
+  const echo = isRecord(raw.echo) ? raw.echo : {};
+  return {
+    echoKey: parseStringValue(raw.echoKey),
+    echoId: parseStringValue(echo.id),
+    phantom: echo.phantom === true,
+    lines: (Array.isArray(echo.subStats) ? echo.subStats : []).filter(isRecord).map((line) => ({
+      name: parseStringValue(line.type),
+      value: toFiniteNumber(line.value),
+    })),
+    slot: toFiniteNumber(raw.slot),
+  };
+}
+
+function parseRerollProjectsPayload(payload: unknown): LBRerollProjects | null {
+  if (!isRecord(payload)) return null;
+  const score = toFiniteNumber(payload.score);
+  if (score <= 0) return null;
+  return {
+    score,
+    currentRank: toFiniteNumber(payload.currentRank),
+    energyRegen: toFiniteNumber(payload.energyRegen),
+    swaps: (Array.isArray(payload.swaps) ? payload.swaps : []).filter(isRecord).map((swap) => ({
+      ...parseRerollEcho(swap),
+      score: toFiniteNumber(swap.score),
+      rank: toFiniteNumber(swap.rank),
+    })),
+    candidates: (Array.isArray(payload.candidates) ? payload.candidates : []).filter(isRecord).map((candidate) => ({
+      ...parseRerollEcho(candidate),
+      energyRegen: toFiniteNumber(candidate.energyRegen),
+      beat: toFiniteNumber(candidate.beat, score),
+      projects: (Array.isArray(candidate.projects) ? candidate.projects : []).filter(isRecord).map((project): LBRerollProject => ({
+        keep: parseNumberList(project.keep),
+        wants: (Array.isArray(project.wants) ? project.wants : []).filter(isRecord).map((want) => ({
+          stat: parseStringValue(want.stat),
+          min: toFiniteNumber(want.min),
+        })),
+        transducers: toFiniteNumber(project.transducers),
+        scoreMean: toFiniteNumber(project.scoreMean),
+        energyRegen: toFiniteNumber(project.energyRegen),
+        rank: toFiniteNumber(project.rank),
+      })),
     })),
   };
 }
@@ -1573,15 +1661,37 @@ export async function getBuildRerolls(
   return parseRerollsPayload(await response.json());
 }
 
-/** One echo of a build rerolled with `keep` locked, and `wants` priced on its open lines, null when the build does not rank on the board */
+/** The rerolls worth making for a build on one board, over every echo its player has stored, null when the build does not rank there */
+export async function getBuildRerollProjects(
+  buildId: string,
+  weaponId: string,
+  trackKey: string,
+  signal?: AbortSignal,
+): Promise<LBRerollProjects | null> {
+  const response = await lbFetch(
+    `/build/${encodeURIComponent(buildId)}/rerolls/${encodeURIComponent(weaponId)}/${encodeURIComponent(trackKey)}/projects`,
+    { method: 'GET', signal, label: 'Failed to fetch substat upgrades', allow: [404] },
+  );
+  if (response.status === 404) {
+    return null;
+  }
+  return parseRerollProjectsPayload(await response.json());
+}
+
+/**
+ * One echo rerolled with `keep` locked, and `wants` priced on its open lines, null when the build does not rank on the board
+ *
+ * `echoKey` prices an echo the player owns in that slot, empty for the build's own
+ */
 export async function getBuildRerollTarget(
   buildId: string,
   weaponId: string,
   trackKey: string,
-  target: { echo: number; keep: number[]; wants: LBRerollWant[] },
+  target: { echo: number; echoKey: string; keep: number[]; wants: LBRerollWant[] },
   signal?: AbortSignal,
 ): Promise<LBRerollTarget | null> {
   const query = new URLSearchParams({ echo: String(target.echo), keep: target.keep.join(',') });
+  if (target.echoKey) query.set('bag', target.echoKey);
   if (target.wants.length > 0) {
     query.set('want', target.wants.map((want) => `${want.stat}:${want.min}`).join(','));
   }
