@@ -908,6 +908,7 @@ export interface LBEcho {
   cv: number;
   rv: number;
   usageCount: number;
+  versionCount: number;
   firstSeenAt: string;
   lastSeenAt: string;
   panel: EchoPanelState | null;
@@ -929,6 +930,7 @@ export interface LBEchoListQuery {
   costs?: number[];
   setIds?: string[];
   mainStatTypes?: string[];
+  rerolled?: boolean;
 }
 
 function parseEchoPanel(raw: unknown): EchoPanelState | null {
@@ -978,6 +980,7 @@ function parseEchoEntry(raw: unknown): LBEcho {
     cv: toFiniteNumber(raw.cv, 0),
     rv: toFiniteNumber(raw.rv, 0),
     usageCount: toFiniteNumber(raw.usageCount, 0),
+    versionCount: toFiniteNumber(raw.versions, 1),
     firstSeenAt: typeof raw.firstSeenAt === 'string' ? raw.firstSeenAt : '',
     lastSeenAt: typeof raw.lastSeenAt === 'string' ? raw.lastSeenAt : '',
     panel: parseEchoPanel(raw.panelData),
@@ -1003,6 +1006,7 @@ export async function listProfileEchoes(
   for (const cost of query.costs ?? []) params.append('cost', String(cost));
   for (const setId of query.setIds ?? []) if (setId) params.append('setId', setId);
   for (const main of query.mainStatTypes ?? []) if (main) params.append('mainStatType', main);
+  if (query.rerolled) params.set('rerolled', 'true');
 
   const payload = await lbGetJSON(
     `/profile/${encodeURIComponent(trimmedUid)}/echoes?${params.toString()}`,
@@ -1028,6 +1032,22 @@ export async function listProfileEchoes(
     page: isRecord(payload) ? toFiniteNumber(payload.page, query.page ?? 1) : (query.page ?? 1),
     pageSize: isRecord(payload) ? toFiniteNumber(payload.pageSize, pageSize) : pageSize,
   };
+}
+
+/** Every uploaded version of one rerolled echo, oldest first */
+export async function getEchoVersions(
+  uid: string,
+  echoKey: string,
+  signal?: AbortSignal,
+): Promise<LBEcho[]> {
+  const payload = await lbGetJSON(
+    `/profile/${encodeURIComponent(uid.trim())}/echoes/${encodeURIComponent(echoKey)}/versions`,
+    'Failed to fetch echo versions',
+    signal,
+  );
+  const rawVersions = isRecord(payload) && Array.isArray(payload.versions) ? payload.versions : [];
+  // A dropped version would merge two rerolls into one, so a malformed row fails the whole chain
+  return rawVersions.map(parseEchoEntry);
 }
 
 /** One build that equips a given echo, for the profile echo "used by" strip */

@@ -4,10 +4,11 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useGameData } from '@/contexts/GameDataContext';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { getEchoUsages, LBEcho, LBEchoUsage } from '@/lib/lb';
+import { getEchoUsages, getEchoVersions, LBEcho, LBEchoUsage } from '@/lib/lb';
 import { getEchoPaths, getWeaponPaths } from '@/lib/paths';
 import { calculateEchoDefaultStat } from '@/lib/calculations/echoes';
 import { calculateEchoRV, ECHO_SUBSTAT_CV_MAX, getBuildCVRatingColor, getEchoCVFrameColor, getEchoCVTierStyle, getEchoRVTierStyle } from '@/lib/calculations/rollValues';
+import { EchoFlow, EchoFlowCard, EchoFlowLine } from '@/components/echo/EchoFlow';
 import { getSubstatTierInfo } from '@/lib/calculations/substatTiers';
 import { isPercentStat } from '@/lib/constants/statMappings';
 import { getSetBonusesFromPieceEffect } from '@/lib/constants/setBonuses';
@@ -37,13 +38,95 @@ function formatStatValue(stat: string | null | undefined, value: number | null |
 
 const EYEBROW_CLASS = 'font-ropa text-2xs leading-none uppercase tracking-[0.14em] text-text-primary/60';
 
-/** Which of this player's builds equip this echo, phrased like the in-game panel */
+/** Versions of a rerolled echo, oldest first, fetched once the row opens and null until then */
+function useEchoVersions(uid: string, echo: LBEcho, isExpanded: boolean) {
+  const [versions, setVersions] = useState<LBEcho[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const shouldFetch = isExpanded && echo.versionCount > 1 && versions === null;
+
+  useEffect(() => {
+    if (!shouldFetch) return;
+    const controller = new AbortController();
+    getEchoVersions(uid, echo.echoKey, controller.signal)
+      .then((rows) => { if (!controller.signal.aborted) setVersions(rows); })
+      .catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    return () => controller.abort();
+  }, [uid, echo.echoKey, shouldFetch]);
+
+  return { versions, failed: failed && versions === null };
+}
+
+/**
+ * Every version of a rerolled echo side by side, oldest first, laid out like the game's modification result
+ *
+ * A locked line keeps its slot through a reroll, so each row is one slot read across the versions
+ */
+const RerollHistory: React.FC<{
+  versions: LBEcho[] | null;
+  failed: boolean;
+  versionCount: number;
+  statLabel: (type: string) => string;
+}> = ({ versions, failed, versionCount, statLabel }) => {
+  const { getSubstatValues, statIcons } = useGameData();
+  const lineAt = (index: number, slot: number) => versions?.[index]?.panel?.stats.subStats[slot];
+  const changed = (from: number, to: number, slot: number): boolean => {
+    const before = lineAt(from, slot);
+    const after = lineAt(to, slot);
+    return Boolean(before && after && (before.type !== after.type || before.value !== after.value));
+  };
+
+  return (
+    <section className="mt-6 border-t border-white/8 pt-4 pb-5" aria-label="Reroll history">
+      <div className="mb-3 flex items-baseline gap-3">
+        <span className={EYEBROW_CLASS}>Reroll history</span>
+        <span className="text-xs leading-none text-text-primary/55">By upload date</span>
+      </div>
+      {failed ? (
+        <div className="text-xs text-red-300/80">Could not load reroll history</div>
+      ) : (
+        <EchoFlow>
+          {Array.from({ length: versions?.length ?? versionCount }).map((_, index) => {
+            const version = versions?.[index];
+            if (!version) return <div key={index} className="h-47 w-full animate-pulse rounded-md bg-black/40 motion-reduce:animate-none" />;
+            return (
+              <EchoFlowCard
+                key={version.echoKey}
+                left={formatDateLabel(version.firstSeenAt)}
+                right={<span style={{ color: getEchoCVTierStyle(version.cv).color }}>{version.cv.toFixed(1)} CV</span>}
+              >
+                {(version.panel?.stats.subStats ?? []).map((sub, slot) => {
+                  if (!sub.type || sub.value == null) return null;
+                  const landed = changed(index - 1, index, slot);
+                  const icon = statIconFor(statIcons, sub.type);
+                  return (
+                    // A line the next reroll gives up reads normal, and one no reroll touched sits back
+                    <EchoFlowLine
+                      key={slot}
+                      tone={landed ? 'gold' : changed(index, index + 1, slot) ? 'plain' : 'quiet'}
+                      icon={icon ? <img src={icon} alt="" className="h-4 w-4 object-contain" /> : <span className="block h-4 w-4 rounded bg-white/10" />}
+                      label={statLabel(sub.type)}
+                      value={formatStatValue(sub.type, sub.value)}
+                      valueColor={landed ? getSubstatTierInfo(sub.value, getSubstatValues(sub.type))?.color : undefined}
+                      srNote={landed ? 'new' : undefined}
+                    />
+                  );
+                })}
+              </EchoFlowCard>
+            );
+          })}
+        </EchoFlow>
+      )}
+    </section>
+  );
+};
+
+/** Which of this player's builds equip this echo in any of its versions, phrased like the in-game panel */
 const EquippedByStrip: React.FC<{
   uid: string;
-  echoKey: string;
+  echoKeys: string[] | null;
   usageCount: number;
   onOpenBuild: (buildId: string, characterId: string) => void;
-}> = ({ uid, echoKey, usageCount, onOpenBuild }) => {
+}> = ({ uid, echoKeys, usageCount, onOpenBuild }) => {
   const { getCharacter, getWeapon } = useGameData();
   const { t } = useLanguage();
   const [usages, setUsages] = useState<LBEchoUsage[] | null>(null);
@@ -52,13 +135,14 @@ const EquippedByStrip: React.FC<{
   // Mounts only on an expanded row, so the fetch waits until one is opened
   // Remounts fresh per echo, so there is no in-place reset of usages or error
   useEffect(() => {
+    if (!echoKeys) return;
     const controller = new AbortController();
     let active = true;
-    getEchoUsages(uid, echoKey, controller.signal)
-      .then((rows) => { if (active) setUsages(rows); })
+    Promise.all(echoKeys.map((echoKey) => getEchoUsages(uid, echoKey, controller.signal)))
+      .then((rows) => { if (active) setUsages(rows.flat().sort((a, b) => b.cv - a.cv)); })
       .catch((err) => { if (active && !controller.signal.aborted) { setError(true); void err; } });
     return () => { active = false; controller.abort(); };
-  }, [uid, echoKey]);
+  }, [uid, echoKeys]);
 
   return (
     <div className="min-w-0">
@@ -124,6 +208,13 @@ export const EchoInventoryDetail: React.FC<EchoInventoryDetailProps> = ({ echo, 
   const { getEcho, getSubstatValues, statIcons, statTranslations, fetters } = useGameData();
   const { t } = useLanguage();
   const prefersReducedMotion = useReducedMotion();
+  const isRerolled = echo.versionCount > 1;
+  const { versions, failed: versionsFailed } = useEchoVersions(uid, echo, isExpanded);
+  // Builds keep the version they were uploaded with, so a rerolled echo's builds sit under several keys
+  const usageKeys = useMemo(() => {
+    if (versions) return versions.map((version) => version.echoKey);
+    return isRerolled && !versionsFailed ? null : [echo.echoKey];
+  }, [versions, isRerolled, versionsFailed, echo.echoKey]);
 
   const fetterById = useMemo(() => {
     const map = new Map<string, (typeof fetters)[number]>();
@@ -153,7 +244,7 @@ export const EchoInventoryDetail: React.FC<EchoInventoryDetailProps> = ({ echo, 
   const baseStatType = echo.cost === 1 ? 'HP' : echo.cost === 3 || echo.cost === 4 ? 'ATK' : null;
   const baseStatValue = baseStatType ? calculateEchoDefaultStat(echo.cost, level) : 0;
   const baseIcon = baseStatType ? statIconFor(statIcons, baseStatType) : '';
-  const firstSeenLabel = formatDateLabel(echo.firstSeenAt);
+  const firstSeenLabel = formatDateLabel(versions?.[0]?.firstSeenAt ?? echo.firstSeenAt);
   const lastSeenLabel = formatDateLabel(echo.lastSeenAt);
 
   return (
@@ -208,7 +299,7 @@ export const EchoInventoryDetail: React.FC<EchoInventoryDetailProps> = ({ echo, 
                   </div>
 
                   <div className="mt-4 border-t border-white/8 pt-3">
-                    <EquippedByStrip uid={uid} echoKey={echo.echoKey} usageCount={Number(echo.usageCount)} onOpenBuild={onOpenBuild} />
+                    <EquippedByStrip uid={uid} echoKeys={usageKeys} usageCount={Number(echo.usageCount)} onOpenBuild={onOpenBuild} />
                   </div>
 
                   {firstSeenLabel && (
@@ -380,6 +471,10 @@ export const EchoInventoryDetail: React.FC<EchoInventoryDetailProps> = ({ echo, 
                   )}
                 </div>
               </div>
+
+              {isRerolled && (
+                <RerollHistory versions={versions} failed={versionsFailed} versionCount={echo.versionCount} statLabel={statLabel} />
+              )}
             </div>
           </div>
           </div>

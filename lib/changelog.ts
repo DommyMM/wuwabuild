@@ -21,6 +21,10 @@ export const CHANGELOG: ChangelogEntry[] = [
                 text: 'Danjin Hypercarry leaderboard with Phrolova and Shorekeeper',
             },
             {
+                kind: 'new',
+                text: 'Rerolled echoes now show their reroll history on your profile and can be filtered, and Equipped by includes builds from before the reroll',
+            },
+            {
                 kind: 'improved',
                 text: 'Danjin Sub-DPS bonus score raised for Moonlit Clouds and Impermanence Heron and added for Midnight Veil, so support sets now lead',
             },

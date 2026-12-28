@@ -73,6 +73,7 @@ export const ProfileEchoes: React.FC<ProfileEchoesProps> = ({ uid, onOpenBuild }
   const [costs, setCosts] = useState<number[]>([]);
   const [setIds, setSetIds] = useState<string[]>([]);
   const [mainStatTypes, setMainStatTypes] = useState<string[]>([]);
+  const [rerolled, setRerolled] = useState(false);
   const [expandedKeys, setExpandedKeys] = useState<ReadonlySet<string>>(new Set());
 
   const [echoes, setEchoes] = useState<LBEcho[]>([]);
@@ -82,8 +83,8 @@ export const ProfileEchoes: React.FC<ProfileEchoesProps> = ({ uid, onOpenBuild }
 
   // Loading falls out of comparing this key against the last settled one, so the effect never sets state synchronously
   const queryKey = useMemo(
-    () => JSON.stringify({ uid, page, sort, direction, costs, setIds, mainStatTypes }),
-    [uid, page, sort, direction, costs, setIds, mainStatTypes],
+    () => JSON.stringify({ uid, page, sort, direction, costs, setIds, mainStatTypes, rerolled }),
+    [uid, page, sort, direction, costs, setIds, mainStatTypes, rerolled],
   );
 
   // Deduped by id because fetters list a set once per piece count
@@ -118,7 +119,7 @@ export const ProfileEchoes: React.FC<ProfileEchoesProps> = ({ uid, onOpenBuild }
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
-    listProfileEchoes(uid, { page, pageSize: PAGE_SIZE, sort, direction, costs, setIds, mainStatTypes }, controller.signal)
+    listProfileEchoes(uid, { page, pageSize: PAGE_SIZE, sort, direction, costs, setIds, mainStatTypes, rerolled }, controller.signal)
       .then((response) => {
         if (!active) return;
         setEchoes(response.echoes);
@@ -138,7 +139,7 @@ export const ProfileEchoes: React.FC<ProfileEchoesProps> = ({ uid, onOpenBuild }
       active = false;
       controller.abort();
     };
-  }, [uid, page, sort, direction, costs, setIds, mainStatTypes, queryKey]);
+  }, [uid, page, sort, direction, costs, setIds, mainStatTypes, rerolled, queryKey]);
 
   const loading = settledKey !== queryKey;
   const isInitialLoading = loading && echoes.length === 0;
@@ -149,7 +150,7 @@ export const ProfileEchoes: React.FC<ProfileEchoesProps> = ({ uid, onOpenBuild }
     : total > 0
       ? `${rankStart}-${rankStart + echoes.length - 1} of ${total.toLocaleString()}`
       : '0 echoes';
-  const hasFilters = costs.length > 0 || setIds.length > 0 || mainStatTypes.length > 0;
+  const hasFilters = costs.length > 0 || setIds.length > 0 || mainStatTypes.length > 0 || rerolled;
   const isSubstatSortActive = isLBEchoSubstatSortKey(sort);
 
   const handleSort = (key: LBEchoSortKey) => {
@@ -177,7 +178,7 @@ export const ProfileEchoes: React.FC<ProfileEchoesProps> = ({ uid, onOpenBuild }
     if (setIds.length > 0) { removeSet(setIds[setIds.length - 1]); return; }
     if (costs.length > 0) { removeCost(costs[costs.length - 1]); }
   };
-  const clearFilters = () => { setPage(1); setCosts([]); setSetIds([]); setMainStatTypes([]); };
+  const clearFilters = () => { setPage(1); setCosts([]); setSetIds([]); setMainStatTypes([]); setRerolled(false); };
 
   return (
     <section className="relative mt-8 overflow-visible rounded-xl border border-border bg-background-secondary">
@@ -191,14 +192,24 @@ export const ProfileEchoes: React.FC<ProfileEchoesProps> = ({ uid, onOpenBuild }
               <span className="text-xs tabular-nums text-text-primary/45">{total.toLocaleString()}</span>
             )}
           </div>
-          <button
-            type="button"
-            onClick={clearFilters}
-            disabled={!hasFilters}
-            className="rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-medium text-text-primary transition-colors hover:border-accent/50 disabled:cursor-not-allowed disabled:opacity-45"
-          >
-            Clear All
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              aria-pressed={rerolled}
+              onClick={() => { setPage(1); setRerolled(!rerolled); }}
+              className={`min-h-10 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors md:min-h-0 ${rerolled ? 'border-accent/60 bg-accent/12 text-accent-hover' : 'border-border bg-background text-text-primary hover:border-accent/50'}`}
+            >
+              Rerolled
+            </button>
+            <button
+              type="button"
+              onClick={clearFilters}
+              disabled={!hasFilters}
+              className="min-h-10 rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-medium text-text-primary transition-colors hover:border-accent/50 disabled:cursor-not-allowed disabled:opacity-45 md:min-h-0"
+            >
+              Clear All
+            </button>
+          </div>
         </div>
 
         {/* Filter combobox */}
@@ -399,6 +410,11 @@ export const ProfileEchoes: React.FC<ProfileEchoesProps> = ({ uid, onOpenBuild }
                               )}
                             </div>
                             <span className={`truncate leading-none text-text-primary ${echoNameSizeClass(echoName)}`} title={echoName}>{echoName}</span>
+                            {echo.versionCount > 1 && (
+                              <span className="shrink-0 rounded bg-white/6 px-1.5 py-1 text-3xs leading-none text-text-primary/65 ring-1 ring-white/8">
+                                Rerolled
+                              </span>
+                            )}
                           </div>
 
                           {/* Main stat: bigger, with element-tinted icon like the build rows */}
