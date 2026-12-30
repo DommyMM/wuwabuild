@@ -21,6 +21,9 @@ const CHARACTER_STAT_CONVERSIONS: Record<string, StatConversion[]> = {
     { name: 'Yang Changes, Yin Unites', from: 'HP', to: 'ATK', per: 1000, value: 36, cap: 1800 },
     { name: 'Nether to Light', from: 'HP', to: 'Fusion DMG', per: 1000, value: 1.5, cap: 75 },
   ],
+  '1206': [ // Brant
+    { name: 'Theatrical Moment', from: 'Energy Regen', to: 'ATK', per: 1, value: 12, floor: 150, cap: 1560 },
+  ],
 };
 
 /** The amount one conversion awards for a source value */
