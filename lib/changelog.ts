@@ -14,6 +14,35 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
     {
+        date: '2026-12-30',
+        changes: [
+            {
+                kind: 'improved',
+                text: 'Top % now compares players instead of every build, so percentages will read a bit higher',
+            },
+            {
+                kind: 'fixed',
+                text: 'Echo picker now shows every Sonata set, including the nine newest',
+            },
+            {
+                kind: 'fixed',
+                text: 'Stat comparison now uses your stats on that board, and tied values no longer show as top 1% or bottom 1%',
+            },
+            {
+                kind: 'fixed',
+                text: 'Stat filters now work with decimals',
+            },
+            {
+                kind: 'fixed',
+                text: "Brant's ATK from Energy Regen now shows in the editor",
+            },
+            {
+                kind: 'fixed',
+                text: 'Profiles now show when the last build was uploaded',
+            },
+        ],
+    },
+    {
         date: '2026-12-27',
         changes: [
             {
