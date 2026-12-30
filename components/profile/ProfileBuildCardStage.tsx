@@ -196,6 +196,7 @@ export const ProfileBuildCardStage: React.FC<ProfileBuildCardStageProps> = ({
               activeTrackKey={activeBoard?.trackKey ?? ''}
               isExpanded
               baseDamage={activeBoard?.damage}
+              boardStats={activeBoard?.stats}
               onOpenInEditor={handleOpenInEditor}
               surface="profile"
             />

@@ -6,7 +6,7 @@ import { ErrorBanner } from '@/components/ui/ErrorBanner';
 import { HoverTooltip } from '@/components/ui/HoverTooltip';
 import { useGameData } from '@/contexts/GameDataContext';
 import { LanguageCode, useLanguage } from '@/contexts/LanguageContext';
-import { getLBStatCode, getLBStatLabel, interpolatePercentile, LBBoardDistribution, LBBuildDetailEntry, LBDistributionAxis, LBDistributionCohort, LBStatSortKey } from '@/lib/lb';
+import { getLBStatCode, getLBStatLabel, interpolatePercentile, LBBoardDistribution, LBDistributionAxis, LBDistributionCohort, LBStatCode, LBStatSortKey } from '@/lib/lb';
 import { LB_EXPANDED_OPAQUE_SURFACE, STATUS_NEUTRAL_COLOR } from './constants';
 import { formatStatByKey } from './formatters';
 
@@ -267,7 +267,7 @@ const LegendRow: React.FC<{ swatch: React.ReactNode; children: React.ReactNode }
 
 interface BuildStatDistributionProps {
   data: LBBoardDistribution | null;
-  buildDetail: LBBuildDetailEntry;
+  stats: Record<LBStatCode, number>;
   loading: boolean;
   error: string | null;
   onRetry: () => void;
@@ -275,7 +275,7 @@ interface BuildStatDistributionProps {
 
 export const BuildStatDistribution: React.FC<BuildStatDistributionProps> = ({
   data,
-  buildDetail,
+  stats,
   loading,
   error,
   onRetry,
@@ -302,7 +302,7 @@ export const BuildStatDistribution: React.FC<BuildStatDistributionProps> = ({
     // Crit pair, the flat the board scales on, its element, the bonus it scales with, ER, then the flats it ignores
     // Re-sorting here by stat key breaks the lobe, and the API order is already deterministic per board
     return cohort.axes.map((axis) => {
-      const value = buildDetail.stats[getLBStatCode(axis.key)] ?? 0;
+      const value = stats[getLBStatCode(axis.key)] ?? 0;
       const floor = axis.quantiles[0] ?? 0;
       const ceiling = axis.quantiles[axis.quantiles.length - 1] ?? 0;
       const degenerate = !(ceiling - floor > 0);
@@ -316,7 +316,7 @@ export const BuildStatDistribution: React.FC<BuildStatDistributionProps> = ({
         degenerate,
       };
     });
-  }, [buildDetail.stats, cohort, data, language, statTranslations]);
+  }, [cohort, data, language, statTranslations, stats]);
 
   const count = views.length;
 

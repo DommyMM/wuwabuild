@@ -335,6 +335,11 @@ value and the interaction carries the figures instead.
   payload and one edge-cache entry, and the build's own percentile is interpolated client-side from the
   quantile ladder (`interpolatePercentile` in `lib/lb.ts`). The `useKeyedResource` key is therefore
   `character:weapon:track`, unlike the other three sections.
+- The build is placed by its board statline (`boardStats`), not its uploaded one, because the ladder is made of
+  statlines with the board's weapon and sequence. A row carries it, and a profile card reads it from the
+  build standings.
+- A tie reads as its middle. Main stats give hundreds of builds the same total, so one value can cover rungs p25
+  to p99, and either edge would call an ordinary build top 1% or bottom 1%.
 - Radius is percentile, not value. Centre is p1 and rim is p99, so all eight axes are comparable and the
   median lands on the 50% ring by construction. Flat stats vary about ±10% across a board, so a raw or
   ratio-to-mean radius would render every build as a circle.

@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { LB_SEQ_BADGE_COLORS, stripLBSeqPrefix } from '@/components/leaderboards/constants';
 import { getRankTier, RankTier } from '@/lib/calculations/rankTier';
+import { LBStatCode } from '@/lib/lb';
 import { useGameData } from '@/contexts/GameDataContext';
 import { WeaponHoverCard } from '@/components/weapon/WeaponHoverCard';
 
@@ -23,6 +24,7 @@ export interface RankBoard {
   trackLabel: string;
   erBracket?: number;
   damage?: number;
+  stats?: Record<LBStatCode, number>;
 }
 
 export interface RankLoadoutIcon {

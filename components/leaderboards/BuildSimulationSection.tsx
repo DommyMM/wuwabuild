@@ -8,7 +8,7 @@ import { useGameData } from '@/contexts/GameDataContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { getBuildSetCounts } from '@/lib/calculations/setSummary';
 import { Character } from '@/lib/character';
-import { getBoardDistribution, getBoardOptimality, getBuildMoves, getBuildRerollProjects, getBuildRerolls, getBuildStandings, isHealTrackKey, LBBoardDistribution, LBBoardOptimality, LBBuildDetailEntry, LBMoveEntry, LBStandingEntry } from '@/lib/lb';
+import { getBoardDistribution, getBoardOptimality, getBuildMoves, getBuildRerollProjects, getBuildRerolls, getBuildStandings, isHealTrackKey, LBBoardDistribution, LBBoardOptimality, LBBuildDetailEntry, LBMoveEntry, LBStandingEntry, LBStatCode } from '@/lib/lb';
 import { BonusSources, BuildMoveBreakdown } from './BuildMoveBreakdown';
 import { BuildStatDistribution } from './BuildStatDistribution';
 import { BuildRerolls, RerollData } from './BuildRerolls';
@@ -81,6 +81,7 @@ interface BuildSimulationSectionProps {
   activeTrackKey: string;
   isExpanded: boolean;
   baseDamage?: number;
+  boardStats?: Record<LBStatCode, number>;
   currentScoring?: ScoringMode;
   /** Leaderboard surfaces hand the reader to the owner's profile, where the full card lives */
   viewProfileHref?: string;
@@ -106,6 +107,7 @@ export const BuildSimulationSection: React.FC<BuildSimulationSectionProps> = ({
   activeTrackKey,
   isExpanded,
   baseDamage,
+  boardStats,
   currentScoring = 'adjusted',
   viewProfileHref,
   onViewProfile,
@@ -312,10 +314,11 @@ export const BuildSimulationSection: React.FC<BuildSimulationSectionProps> = ({
         </section>
       )}
 
+      {/* Board's spread is made of board statlines, so the build is placed by its own rather than by the weapon it was uploaded with */}
       {hasBoardContext && isDistributionOpen && (
         <BuildStatDistribution
           data={distributionResource.data ?? null}
-          buildDetail={buildDetail}
+          stats={boardStats ?? buildDetail.stats}
           loading={distributionResource.isLoading}
           error={distributionResource.error}
           onRetry={distributionResource.retry}

@@ -1715,6 +1715,7 @@ export interface LBStandingEntry {
   teamCharacterIds: string[];
   teamMembers: LBTeamMemberConfig[];
   damage: number;
+  stats?: Record<LBStatCode, number>;
 }
 
 /** Common standings fields for the per-build endpoint, while profile standings have their own lean shape */
@@ -1730,9 +1731,11 @@ function parseStandingBase(raw: Record<string, unknown>): LBStandingEntry {
     teamCharacterIds: team.teamCharacterIds,
     teamMembers: team.teamMembers,
     damage: toFiniteNumber(raw.damage, 0),
+    stats: typeof raw.statHP === 'number' ? parseStatsRecord(raw) : undefined,
   };
 }
 
+/** The build's rank and board statline on every board of its character */
 export async function getBuildStandings(
   characterId: string,
   buildId: string,
@@ -2263,15 +2266,25 @@ export async function getBoardDistribution(
 }
 
 /**
- * Where `value` falls on a quantile ladder, as a 0-1 fraction clamped to the ladder's ends
+ * Where `value` falls on a quantile ladder, as a 0-1 fraction
  *
- * Null when the ladder has no spread, a real case since Healing Bonus is 0 for every build on a DPS board
+ * - A value many builds share, like a common main stat total, reads as the middle of the builds tied on it
+ * - Null when the ladder has no spread, a real case since Healing Bonus is 0 for every build on a DPS board
  */
 export function interpolatePercentile(value: number, ladder: number[], quantiles: number[]): number | null {
   if (ladder.length === 0 || ladder.length !== quantiles.length) return null;
   const first = quantiles[0];
   const last = quantiles[quantiles.length - 1];
   if (!Number.isFinite(value) || last - first <= 0) return null;
+
+  // Consecutive rungs at this value mark a tie, and one reaching the end of the ladder runs to the end of the board
+  const tieStart = quantiles.indexOf(value);
+  const tieEnd = quantiles.lastIndexOf(value);
+  if (tieEnd > tieStart) {
+    const from = tieStart === 0 ? 0 : ladder[tieStart];
+    const to = tieEnd === quantiles.length - 1 ? 1 : ladder[tieEnd];
+    return (from + to) / 2;
+  }
 
   if (value <= first) return ladder[0];
   if (value >= last) return ladder[ladder.length - 1];

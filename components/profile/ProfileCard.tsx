@@ -222,6 +222,7 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
           trackKey: s.trackKey,
           trackLabel,
           damage: s.damage,
+          stats: s.stats,
         };
       });
   }, [standings, getWeapon, t]);

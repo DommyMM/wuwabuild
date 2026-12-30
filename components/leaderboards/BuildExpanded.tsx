@@ -356,6 +356,7 @@ export const BuildExpanded: React.FC<BuildExpandedProps> = ({
                   activeTrackKey={activeTrackKey ?? ''}
                   isExpanded={isExpanded}
                   baseDamage={activeBoardDamage}
+                  boardStats={entry.stats}
                   currentScoring={currentScoring}
                   viewProfileHref={profileHref ?? undefined}
                   onViewProfile={profileHref ? trackViewProfile : undefined}
