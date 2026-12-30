@@ -62,20 +62,13 @@ export function parseSequences(value: string | null): number[] {
   );
 }
 
+// Entries are matched whole, not split on the dot, because the dot is also the decimal point in 70.5
+const STAT_THRESHOLD_RE = /([a-z_]+):(gte|lte):(\d+(?:\.\d+)?)/g;
+
 /** Parses dot-joined stat thresholds, each `<sortKey>:<gte|lte>:<value>`, dropping any entry that does not parse */
 export function parseStatThresholds(value: string | null): LBStatThreshold[] {
-  if (!value) return [];
-  return value
-    .split('.')
-    .map((entry) => {
-      const [stat, op, rawValue] = entry.split(':');
-      if (!STAT_OPTION_KEYS.includes(stat as (typeof STAT_OPTION_KEYS)[number])) return null;
-      if (op !== 'gte' && op !== 'lte') return null;
-      const num = Number(rawValue);
-      if (!Number.isFinite(num)) return null;
-      return { stat, op, value: num };
-    })
-    .filter((entry): entry is LBStatThreshold => entry !== null);
+  return Array.from((value ?? '').matchAll(STAT_THRESHOLD_RE), ([, stat, op, num]) => ({ stat, op, value: Number(num) }))
+    .filter((entry): entry is LBStatThreshold => STAT_OPTION_KEYS.includes(entry.stat as (typeof STAT_OPTION_KEYS)[number]));
 }
 
 /** Serializes stat thresholds into the dot-joined URL form parseStatThresholds reads */
