@@ -208,7 +208,7 @@ export const adaptCDNEcho = (cdn: CDNEcho): Echo => ({
   elements: cdn.fetter
     .map(id => FETTER_MAP[id])
     .filter((el): el is ElementType => el !== undefined),
-  fetterIds: cdn.fetter.filter(id => FETTER_MAP[id] !== undefined),
+  fetterIds: cdn.fetter,
 
   nameI18n: cdn.name,
   cdnId: cdn.id,

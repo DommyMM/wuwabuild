@@ -4,7 +4,7 @@ import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import { useGameData } from '@/contexts/GameDataContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { Modal } from '@/components/ui/Modal';
-import { Echo, ElementType, ELEMENT_SETS, COST_SECTIONS } from '@/lib/echo';
+import { Echo, COST_SECTIONS } from '@/lib/echo';
 import { getEchoPaths } from '@/lib/paths';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 
@@ -14,40 +14,6 @@ interface EchoSelectorProps {
   onSelect: (echo: Echo) => void;
   selectedEchoId?: string | null;
 }
-
-/** Active filter chip styling per element and set */
-const SET_CHIP_ACTIVE: Record<string, string> = {
-  'Aero': 'bg-aero/20 border-aero/50 text-aero',
-  'Glacio': 'bg-blue-400/20 border-blue-400/50 text-blue-400',
-  'Electro': 'bg-purple-400/20 border-purple-400/50 text-purple-400',
-  'Fusion': 'bg-orange-400/20 border-orange-400/50 text-orange-400',
-  'Havoc': 'bg-pink-400/20 border-pink-400/50 text-pink-400',
-  'Spectro': 'bg-spectro/20 border-spectro/50 text-spectro',
-  'ER': 'bg-green-400/20 border-green-400/50 text-green-400',
-  'Attack': 'bg-red-400/20 border-red-400/50 text-red-400',
-  'Healing': 'bg-emerald-400/20 border-emerald-400/50 text-emerald-400',
-  'Empyrean': 'bg-cyan-400/20 border-cyan-400/50 text-cyan-400',
-  'Frosty': 'bg-sky-400/20 border-sky-400/50 text-sky-400',
-  'Midnight': 'bg-indigo-400/20 border-indigo-400/50 text-indigo-400',
-  'Radiance': 'bg-yellow-300/20 border-yellow-300/50 text-yellow-300',
-  'Tidebreaking': 'bg-teal-400/20 border-teal-400/50 text-teal-400',
-  'Gust': 'bg-lime-400/20 border-lime-400/50 text-lime-400',
-  'Windward': 'bg-emerald-300/20 border-emerald-300/50 text-emerald-300',
-  'Flaming': 'bg-rose-500/20 border-rose-500/50 text-rose-500',
-  'Dream': 'bg-violet-400/20 border-violet-400/50 text-violet-400',
-  'Crown': 'bg-amber-400/20 border-amber-400/50 text-amber-400',
-  'Law': 'bg-slate-400/20 border-slate-400/50 text-slate-400',
-  'Flamewing': 'bg-orange-500/20 border-orange-500/50 text-orange-500',
-  'Thread': 'bg-gray-500/20 border-gray-500/50 text-gray-400',
-  'Pact': 'bg-yellow-400/20 border-yellow-400/50 text-yellow-400',
-  'Halo': 'bg-cyan-300/20 border-cyan-300/50 text-cyan-300',
-  'Rite': 'bg-amber-300/20 border-amber-300/50 text-amber-300',
-  'Trailblazing': 'bg-red-500/20 border-red-500/50 text-red-500',
-  'Chromatic': 'bg-pink-300/20 border-pink-300/50 text-pink-300',
-  'Sound': 'bg-teal-300/20 border-teal-300/50 text-teal-300',
-  'QuietSnow': 'bg-sky-200/20 border-sky-200/50 text-sky-200',
-  'Memories': 'bg-fuchsia-300/20 border-fuchsia-300/50 text-fuchsia-300'
-};
 
 /** Cost-based card border, mirroring the weapon and character rarity pattern */
 const COST_BORDER: Record<number, string> = {
@@ -98,27 +64,17 @@ const COST_LABELS: Record<number, string> = {
   1: '1-Cost'
 };
 
-/** Set types in filter-chip order */
-const SET_FILTER_ORDER: ElementType[] = [
-  'Glacio', 'Fusion', 'Electro', 'Aero', 'Spectro', 'Havoc',
-  'ER', 'Attack', 'Healing',
-  'Empyrean', 'Frosty', 'Midnight', 'Radiance', 'Tidebreaking',
-  'Gust', 'Windward', 'Flaming', 'Dream', 'Crown', 'Law',
-  'Flamewing', 'Thread', 'Pact', 'Halo', 'Rite',
-  'Trailblazing', 'Chromatic', 'Sound', 'QuietSnow', 'Memories'
-];
-
 export const EchoSelector: React.FC<EchoSelectorProps> = ({
   isOpen,
   onClose,
   onSelect,
   selectedEchoId
 }) => {
-  const [setFilter, setSetFilter] = useState<Set<string>>(new Set());
+  const [setFilter, setSetFilter] = useState<Set<number>>(new Set());
   const [isPhoneViewport, setIsPhoneViewport] = useState(false);
   const [mobileActiveCost, setMobileActiveCost] = useState<number>(COST_SECTIONS[0]);
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
-  const { echoesByCost, getFetterByElement } = useGameData();
+  const { echoesByCost, fetters } = useGameData();
   const { t } = useLanguage();
 
   useEffect(() => {
@@ -137,7 +93,7 @@ export const EchoSelector: React.FC<EchoSelectorProps> = ({
 
       if (setFilter.size > 0) {
         echoes = echoes.filter(echo =>
-          echo.elements.some(el => setFilter.has(el))
+          echo.fetterIds.some(id => setFilter.has(id))
         );
       }
 
@@ -160,13 +116,13 @@ export const EchoSelector: React.FC<EchoSelectorProps> = ({
     setIsMobileFilterOpen(false);
   }, [onClose]);
 
-  const toggleSetFilter = useCallback((el: string) => {
+  const toggleSetFilter = useCallback((setId: number) => {
     setSetFilter(prev => {
       const next = new Set(prev);
-      if (next.has(el)) {
-        next.delete(el);
+      if (next.has(setId)) {
+        next.delete(setId);
       } else {
-        next.add(el);
+        next.add(setId);
       }
       return next;
     });
@@ -181,6 +137,26 @@ export const EchoSelector: React.FC<EchoSelectorProps> = ({
   const totalFiltered = (filteredEchoesByCost[4]?.length ?? 0) +
     (filteredEchoesByCost[3]?.length ?? 0) +
     (filteredEchoesByCost[1]?.length ?? 0);
+
+  const setChips = fetters.map(({ id, name, icon }) => (
+    <button
+      key={id}
+      onClick={() => toggleSetFilter(id)}
+      aria-pressed={setFilter.has(id)}
+      className={`flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition-colors ${
+        setFilter.has(id)
+          ? 'border-accent/40 bg-accent/10 text-text-primary'
+          : 'border-border text-text-primary/50 hover:border-text-primary/30'
+      }`}
+    >
+      <img
+        src={icon}
+        alt=""
+        className="h-4 w-4 object-contain"
+      />
+      {t(name)}
+    </button>
+  ));
 
   // Mirrors the weapon and character card pattern
   const renderEchoCard = (echo: Echo) => {
@@ -273,27 +249,7 @@ export const EchoSelector: React.FC<EchoSelectorProps> = ({
             </button>
             {isMobileFilterOpen && (
               <div className="mt-2 flex max-h-48 flex-wrap items-start gap-1.5 overflow-y-auto pr-1">
-                {SET_FILTER_ORDER.map(el => {
-                  const fetter = getFetterByElement(el);
-                  return (
-                    <button
-                      key={el}
-                      onClick={() => toggleSetFilter(el)}
-                      className={`flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition-colors ${
-                        setFilter.has(el)
-                          ? SET_CHIP_ACTIVE[el]
-                          : 'border-border text-text-primary/50 hover:border-text-primary/30'
-                      }`}
-                    >
-                      <img
-                        src={fetter?.icon ?? ''}
-                        alt=""
-                        className="h-4 w-4 object-contain"
-                      />
-                      {fetter ? t(fetter.name) : ELEMENT_SETS[el]}
-                    </button>
-                  );
-                })}
+                {setChips}
 
                 {hasFilters && (
                   <button
@@ -308,27 +264,7 @@ export const EchoSelector: React.FC<EchoSelectorProps> = ({
           </div>
         ) : (
           <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-            {SET_FILTER_ORDER.map(el => {
-              const fetter = getFetterByElement(el);
-              return (
-                <button
-                  key={el}
-                  onClick={() => toggleSetFilter(el)}
-                  className={`flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition-colors ${
-                    setFilter.has(el)
-                      ? SET_CHIP_ACTIVE[el]
-                      : 'border-border text-text-primary/50 hover:border-text-primary/30'
-                  }`}
-                >
-                  <img
-                    src={fetter?.icon ?? ''}
-                    alt=""
-                    className="h-4 w-4 object-contain"
-                  />
-                  {fetter ? t(fetter.name) : ELEMENT_SETS[el]}
-                </button>
-              );
-            })}
+            {setChips}
 
             {hasFilters && (
               <>
