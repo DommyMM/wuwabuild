@@ -1,4 +1,4 @@
-// Fails when an image path in public/data has no file under that exact spelling
+// Fails when an image path in public/Data has no file under that exact spelling
 //
 // Usage: node scripts/check_asset_paths.mjs (runs inside npm run lint)
 // Asks git because Windows opens a file under any letter case, while the deployed site 404s on the wrong one
@@ -27,7 +27,7 @@ function listAssets() {
 const files = new Set(listAssets());
 const bySpelling = new Map([...files].map((file) => [file.toLowerCase(), file]));
 
-const dataDir = path.join(root, 'public/data');
+const dataDir = path.join(root, 'public/Data');
 const refs = new Set();
 for (const name of fs.readdirSync(dataDir).filter((file) => file.endsWith('.json'))) {
   for (const [, ref] of fs.readFileSync(path.join(dataDir, name), 'utf8').matchAll(/"(\/assets\/[^"]+\.webp)"/g)) {
