@@ -40,6 +40,18 @@ export const CHANGELOG: ChangelogEntry[] = [
                 kind: 'fixed',
                 text: 'Profiles now show when the last build was uploaded',
             },
+            {
+                kind: 'fixed',
+                text: 'Leaderboard stat filters now use the stats shown on that board',
+            },
+            {
+                kind: 'fixed',
+                text: 'Fixed missing art for Shorekeeper, Suisui, Xuanling and Youhu',
+            },
+            {
+                kind: 'fixed',
+                text: 'Fixed the nav bar getting cut off on smaller windows',
+            },
         ],
     },
     {

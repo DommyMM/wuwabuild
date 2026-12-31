@@ -2,6 +2,8 @@
 
 /* Theme Configuration */
 @theme inline {
+  /* The desktop nav row is 1039px wide, plus the editor's two toolbar buttons and a scrollbar */
+  --breakpoint-nav: 70rem;
   --color-background: #121212;
   --color-background-secondary: #1E1E1E;
   --color-text-primary: #E0E0E0;

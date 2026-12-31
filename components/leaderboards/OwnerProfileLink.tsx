@@ -19,6 +19,7 @@ interface OwnerProfileLinkProps {
  *
  * - Stops click and keyboard propagation, since the surrounding row is itself a click-to-expand button
  * - Falls back to plain text on a row with no uid to route to
+ * - Never prefetched, since each visible row would run the profile route and its lb read, and under 1% get opened
  */
 export const OwnerProfileLink: React.FC<OwnerProfileLinkProps> = ({ uid, username, regionBadge, surface, characterId }) => {
   const label = username || 'Anonymous';
@@ -41,6 +42,7 @@ export const OwnerProfileLink: React.FC<OwnerProfileLinkProps> = ({ uid, usernam
   return (
     <Link
       href={`/profile/${uid}`}
+      prefetch={false}
       title={`View ${label}'s profile`}
       onClick={(event) => {
         event.stopPropagation();

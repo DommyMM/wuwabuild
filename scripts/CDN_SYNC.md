@@ -56,6 +56,7 @@ Four ordering constraints, each with a reason:
 
 - `sync_terms.py` follows the entity syncs because it scopes the glossary to the term ids the shipped JSON links.
 - `mirror_images_to_public.py` precedes `sync_backend.py` because backend echo templates read the mirrored file on disk once the icon URL has been rewritten to a local `/assets/` path.
+- Upstream sometimes respells an image name in another letter case. Windows opens the old file anyway, so `npm run lint` compares every path with git's spelling (`check_asset_paths.mjs`) before the live site 404s on it.
 - `sync_lb.py` follows the data syncs because it reads the finished `public/Data` JSON.
 - `sync_splash.py` runs last so a Drive outage stops nothing the game data needs, and after `Characters.json` can name a new character.
 

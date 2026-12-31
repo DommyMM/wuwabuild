@@ -39,7 +39,7 @@ export const BuildActionBar: React.FC<BuildActionBarProps> = ({
     >
       {isDirty && (
         <span className={compact
-          ? 'inline max-md:hidden rounded-full bg-amber-500/20 px-1.5 py-0.5 text-3xs text-amber-400'
+          ? 'inline max-xl:hidden rounded-full bg-amber-500/20 px-1.5 py-0.5 text-3xs text-amber-400'
           : 'rounded-full bg-amber-500/20 px-2 py-0.5 text-xs text-amber-400'}
         >
           Unsaved
@@ -51,16 +51,17 @@ export const BuildActionBar: React.FC<BuildActionBarProps> = ({
           <button
             key={key}
             onClick={onClick}
+            aria-label={label}
             className={compact
               ? variant === 'accent'
-                ? 'flex items-center gap-1.5 rounded-md border border-accent bg-accent/10 p-1.5 text-xs font-medium text-accent cursor-pointer transition-colors hover:bg-accent/20 md:px-3 md:py-1.5'
-                : 'flex items-center gap-1.5 rounded-md border border-red-500/50 bg-red-500/10 p-1.5 text-xs font-medium text-red-400 cursor-pointer transition-colors hover:bg-red-500/20 md:px-3 md:py-1.5'
+                ? 'flex items-center gap-1.5 rounded-md border border-accent bg-accent/10 p-1.5 text-xs font-medium text-accent cursor-pointer transition-colors hover:bg-accent/20 xl:px-3 xl:py-1.5'
+                : 'flex items-center gap-1.5 rounded-md border border-red-500/50 bg-red-500/10 p-1.5 text-xs font-medium text-red-400 cursor-pointer transition-colors hover:bg-red-500/20 xl:px-3 xl:py-1.5'
               : variant === 'accent'
                 ? 'flex items-center gap-2 rounded-lg border border-accent bg-accent/10 p-2 text-sm font-medium text-accent cursor-pointer transition-colors hover:bg-accent/20 md:px-4 md:py-2'
                 : 'flex items-center gap-2 rounded-lg border border-red-500/50 bg-red-500/10 p-2 text-sm font-medium text-red-400 cursor-pointer transition-colors hover:bg-red-500/20 md:px-4 md:py-2'}
           >
             <Icon size={compact ? 14 : 16} />
-            <span className="inline max-md:hidden">{label}</span>
+            <span className={compact ? 'inline max-xl:hidden' : 'inline max-md:hidden'}>{label}</span>
           </button>
         ))}
       </div>

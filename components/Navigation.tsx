@@ -12,6 +12,9 @@ const ON_PAGE_SEARCH_SELECTOR: Record<string, string> = {
     '/profiles': '#profiles-page-search input',
 };
 
+/** Mirrors `--breakpoint-nav` in globals.css */
+const NAV_BREAKPOINT_PX = 1120;
+
 const OPEN_PROFILE_LOOKUP_EVENT = 'wuwabuilds:open-profile-lookup';
 
 /** Opens the navbar profile lookup from elsewhere on the page */
@@ -51,7 +54,7 @@ export function Navigation() {
 
     useEffect(() => {
         const checkMobile = () => {
-            const nextIsMobile = window.innerWidth < 768;
+            const nextIsMobile = window.innerWidth < NAV_BREAKPOINT_PX;
             setIsMobile(nextIsMobile);
             if (!nextIsMobile) setIsOpen(false);
         };
@@ -191,7 +194,7 @@ export function Navigation() {
     return (
         <>
             <nav className="sticky top-0 z-50 bg-background-secondary border-b border-border py-2 px-1">
-                <div className="flex items-center gap-5 w-[calc(100%-36px)] ml-10 font-gowun max-md:ml-4 max-md:w-[calc(100%-32px)] max-md:justify-between">
+                <div className="flex items-center gap-5 w-[calc(100%-36px)] ml-10 font-gowun max-nav:ml-4 max-nav:w-[calc(100%-32px)] max-nav:justify-between">
                     <Link
                         href="/"
                         onClick={closeSidebar}
@@ -204,10 +207,10 @@ export function Navigation() {
                         WuWaBuilds
                     </Link>
 
-                    {/* Desktop-only controls stay visible by default and hide below md.
+                    {/* Desktop-only controls stay visible by default and hide below nav.
                         Avoid the unqualified `hidden` utility here: unlayered styles
-                        injected by browser tools can otherwise override md:flex/block. */}
-                    <div className="flex max-md:hidden -mb-2 flex-1">
+                        injected by browser tools can otherwise override nav:flex/block. */}
+                    <div className="flex max-nav:hidden -mb-2 flex-1">
                         {navLinks.map(({ href, label }) => (
                             <Link
                                 key={href}
@@ -241,7 +244,7 @@ export function Navigation() {
                         inline where the icon sits and results drop flush below the nav;
                         on mobile it's static so the drawer anchors to the nav and spans
                         the viewport. */}
-                    <div ref={lookupRef} className="flex items-center md:relative md:self-stretch">
+                    <div ref={lookupRef} className="flex items-center nav:relative nav:self-stretch">
                         <button
                             type="button"
                             onClick={() => {
@@ -259,7 +262,7 @@ export function Navigation() {
                                 isLookupOpen || isActive('/profiles')
                                     ? 'text-accent bg-accent/10'
                                     : 'text-text-primary hover:text-accent hover:bg-accent/8'
-                            } ${isLookupOpen ? 'md:invisible' : ''}`}
+                            } ${isLookupOpen ? 'nav:invisible' : ''}`}
                             title="Profile lookup"
                         >
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
@@ -294,7 +297,7 @@ export function Navigation() {
                         href="https://discord.gg/puZSXRKTPC"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex max-md:hidden items-center justify-center p-2 text-text-primary hover:text-accent transition-colors duration-200"
+                        className="flex max-nav:hidden items-center justify-center p-2 text-text-primary hover:text-accent transition-colors duration-200"
                         title="Join our Discord"
                         aria-label="Discord"
                     >
@@ -314,7 +317,7 @@ export function Navigation() {
                     </a>
 
                     {/* Language Switcher - Desktop */}
-                    <div className="block max-md:hidden mr-4">
+                    <div className="block max-nav:hidden mr-4">
                         <LanguageSwitcher />
                     </div>
 
@@ -322,7 +325,7 @@ export function Navigation() {
                     <button
                         ref={menuButtonRef}
                         onClick={() => setIsOpen(true)}
-                        className="md:hidden flex flex-col justify-center items-center w-10 h-10 gap-1.5 bg-transparent border-none cursor-pointer"
+                        className="nav:hidden flex flex-col justify-center items-center w-10 h-10 gap-1.5 bg-transparent border-none cursor-pointer"
                         aria-label="Open menu"
                         aria-controls="mobile-navigation-drawer"
                         aria-expanded={isOpen}
