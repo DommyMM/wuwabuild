@@ -87,7 +87,7 @@ Dedup shows one row per player, that player's best build on the ranked metric, s
 
 A stat sort is a browse view where every submitted build appears carrying its true board rank, so one player can legitimately hold several adjacent rows. Dedup must stay off there or it hides the answer the sort was asking for: sorting Suisui's `heal_s0` board by ER with dedup on showed 306.6 at #1 while a 307.4 build sat suppressed behind its owner's higher-scoring 303.4 build.
 
-`total` counts the rows the current view pages through, so it always agrees with the "X-Y of Z" pagination.
+`total` counts the rows the current view pages through, so it always agrees with the "X-Y of Z" pagination. The line says "players" on a deduped view and "builds" otherwise, because the overview counts every build and the two numbers would look like a mismatch.
 
 ## Ghost builds
 

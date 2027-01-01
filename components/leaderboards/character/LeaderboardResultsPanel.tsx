@@ -149,9 +149,10 @@ export const LeaderboardResultsPanel: React.FC<LeaderboardResultsPanelProps> = (
   const showInitialSkeleton = isLoading && !hasRows;
   const firstShown = total === 0 ? 0 : Math.min(total, rankStart);
   const lastShown = total === 0 ? 0 : Math.min(total, rankStart + Math.max(entries.length - 1, 0));
+  const rowNoun = `${isDeduped ? 'player' : 'build'}${total === 1 ? '' : 's'}`;
   const statusText = showInitialSkeleton || isRefreshing
     ? 'Updating…'
-    : `${firstShown}-${lastShown} of ${total.toLocaleString()}`;
+    : `${firstShown}-${lastShown} of ${total.toLocaleString()} ${rowNoun}`;
 
   const handleSortRequest = (nextSort: LBLeaderboardSortKey) => {
     if (sort === nextSort) { onToggleDirection(); return; }
