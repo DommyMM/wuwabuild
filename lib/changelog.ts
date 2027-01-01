@@ -20,6 +20,10 @@ export const CHANGELOG: ChangelogEntry[] = [
                 kind: 'improved',
                 text: "Builds now show a player's current name everywhere, and searching an old name still finds them",
             },
+            {
+                kind: 'improved',
+                text: "Leaderboard list now shows each board's type under the character's name",
+            },
         ],
     },
     {
