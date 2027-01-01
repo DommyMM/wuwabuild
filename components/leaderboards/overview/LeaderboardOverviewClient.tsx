@@ -16,7 +16,7 @@ import { LeaderboardOverviewHeader } from './LeaderboardOverviewHeader';
 import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 /** Overview table grid: # | Character | Team | Entries | Weapon Rankings */
-const OVERVIEW_GRID = 'grid-cols-[44px_280px_144px_76px_1fr]';
+const OVERVIEW_GRID = 'grid-cols-[44px_256px_144px_76px_1fr]';
 
 function overviewSignature(entries: LBCharacterOverview[]): string {
   // `display` is an SSR-only locale fallback, everything else is rendered so it must count or a change reads as stale
@@ -129,7 +129,7 @@ export const LeaderboardOverviewClient: React.FC<LeaderboardOverviewClientProps>
                             >
                               <div className="mx-auto h-3 w-5 animate-pulse rounded bg-background-secondary/80" />
                               <div className="flex items-center gap-3">
-                                <div className="h-12 w-12 animate-pulse rounded-2xl bg-background-secondary/80" />
+                                <div className="h-14 w-14 animate-pulse rounded-2xl bg-background-secondary/80" />
                                 <div className="space-y-2">
                                   <div className="h-4 w-28 animate-pulse rounded bg-background-secondary/80" />
                                   <div className="h-3 w-20 animate-pulse rounded bg-background-secondary/80" />
@@ -191,24 +191,27 @@ export const LeaderboardOverviewClient: React.FC<LeaderboardOverviewClientProps>
                                       <img
                                         src={headSrc}
                                         alt={characterName}
-                                        width={48}
-                                        height={48}
-                                        className="h-12 w-12 object-cover object-top"
+                                        width={56}
+                                        height={56}
+                                        className="h-14 w-14 object-cover object-top"
                                         loading="lazy"
                                       />
                                     ) : (
-                                      <div className="h-12 w-12 shrink-0 rounded-2xl bg-border/30" />
+                                      <div className="h-14 w-14 shrink-0 rounded-2xl bg-border/30" />
                                     )}
                                   </div>
-                                  <div className="min-w-0 flex items-center gap-2">
-                                    <span className={`truncate text-xl font-semibold transition-colors hover:text-accent ${element ? `char-sig ${element}` : 'text-text-primary'}`}>
-                                      {characterName} {cleanTrackLabel}
-                                    </span>
-                                    {seqLevel > 0 && (
-                                      <span className={`shrink-0 rounded border px-1.5 py-0.5 text-xs font-semibold leading-none tracking-wide ${LB_SEQ_BADGE_COLORS[seqLevel]}`}>
-                                        S{seqLevel}
+                                  <div className="min-w-0">
+                                    <div className="flex items-center gap-2">
+                                      <span className={`truncate text-xl leading-6 font-semibold transition-colors hover:text-accent ${element ? `char-sig ${element}` : 'text-text-primary'}`}>
+                                        {characterName}
                                       </span>
-                                    )}
+                                      {seqLevel > 0 && (
+                                        <span className={`shrink-0 rounded border px-1.5 py-0.5 text-xs font-semibold leading-none tracking-wide ${LB_SEQ_BADGE_COLORS[seqLevel]}`}>
+                                          S{seqLevel}
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="truncate text-base leading-tight text-text-primary/70">{cleanTrackLabel}</div>
                                   </div>
                                 </Link>
 
@@ -311,7 +314,8 @@ export const LeaderboardOverviewClient: React.FC<LeaderboardOverviewClientProps>
                                             ) : (
                                               <div className="text-sm font-medium text-text-primary/35">Open board</div>
                                             )}
-                                            <div className="mt-0.5 truncate text-xs text-text-primary/50">
+                                            {/* w-0 min-w-full truncates a long name, since the w-max table would otherwise widen to fit it */}
+                                            <div className="mt-0.5 w-0 min-w-full truncate text-xs text-text-primary/50">
                                               {hasTopDamage ? ownerLabel : 'No top run yet'}
                                             </div>
                                           </div>
