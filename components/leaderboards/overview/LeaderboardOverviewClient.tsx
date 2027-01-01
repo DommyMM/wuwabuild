@@ -13,6 +13,7 @@ import { LB_SEQ_BADGE_COLORS, parseLBSeqLevel, stripLBSeqPrefix } from '../const
 import { formatReignHoldLabel, formatReignSinceDate } from '../formatters';
 import { getWeaponPaths } from '@/lib/paths';
 import { LeaderboardOverviewHeader } from './LeaderboardOverviewHeader';
+import { EMPTY_OVERVIEW_FILTER, matchesNameQuery, OverviewFilter, OverviewFilterBar } from './OverviewFilterBar';
 import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 /** Overview table grid: # | Character | Team | Entries | Weapon Rankings */
@@ -43,6 +44,7 @@ export const LeaderboardOverviewClient: React.FC<LeaderboardOverviewClientProps>
     isRefreshing: initialOverview.length > 0,
     error: null,
   }));
+  const [filter, setFilter] = useState<OverviewFilter>(EMPTY_OVERVIEW_FILTER);
   // Holds the current signature so the effect can diff without taking overview as a dep
   const overviewSigRef = useRef(overviewSignature(initialOverview));
   // First row per character is the board /leaderboards/{id} opens on, so links to it stay parameter-free
@@ -91,6 +93,34 @@ export const LeaderboardOverviewClient: React.FC<LeaderboardOverviewClientProps>
 
   const showSkeleton = fetchState.isLoading;
 
+  const rows = useMemo(() => overview.map((entry, index) => {
+    const character = getCharacter(entry.id);
+    // boardDisplay survives a background refresh, so a ranking change never shows the raw id
+    const charDisplay = boardDisplay?.characters[entry.id] ?? entry.display;
+    // Client name once the catalog loads, the server English name before it
+    const characterName = character
+      ? formatCharacterDisplayName(character, {
+          baseName: t(character.nameI18n ?? { en: character.name }),
+          roverElement: undefined,
+        })
+      : charDisplay?.name ?? `Character ${entry.id}`;
+
+    return {
+      entry,
+      // Place in the full list, so a filtered row keeps its number
+      position: index + 1,
+      characterName,
+      englishName: character?.name ?? charDisplay?.name ?? '',
+      element: character?.element?.toLowerCase() || charDisplay?.element || '',
+      headSrc: character?.head ?? charDisplay?.head ?? null,
+    };
+  }), [overview, boardDisplay, getCharacter, t]);
+
+  const visibleRows = rows.filter((row) => (
+    (!filter.element || row.element === filter.element.toLowerCase()) &&
+    matchesNameQuery(filter.query, [row.characterName, row.englishName])
+  ));
+
   return (
     <div className="bg-background">
       <div className="mx-auto w-full max-w-360 space-y-4 p-3 px-0 md:p-5">
@@ -106,6 +136,8 @@ export const LeaderboardOverviewClient: React.FC<LeaderboardOverviewClientProps>
               {fetchState.error && (
                 <ErrorBanner>Failed to load leaderboard data: {fetchState.error}</ErrorBanner>
               )}
+
+              <OverviewFilterBar filter={filter} onChange={setFilter} />
 
               <div className="overflow-x-auto overflow-y-hidden pb-1">
                 <div className="w-max min-w-full">
@@ -151,20 +183,7 @@ export const LeaderboardOverviewClient: React.FC<LeaderboardOverviewClientProps>
                               </div>
                             </div>
                           ))
-                        : overview.map((entry, rowIndex) => {
-                            const character = getCharacter(entry.id);
-                            // boardDisplay survives a background refresh, so a ranking change never shows the raw id
-                            const charDisplay = boardDisplay?.characters[entry.id] ?? entry.display;
-                            // Client name once the catalog loads, the server English name before it
-                            const characterName = character
-                              ? formatCharacterDisplayName(character, {
-                                  baseName: t(character.nameI18n ?? { en: character.name }),
-                                  roverElement: undefined,
-                                })
-                              : charDisplay?.name ?? `Character ${entry.id}`;
-
-                            const element = character?.element?.toLowerCase() || charDisplay?.element || '';
-                            const headSrc = character?.head ?? charDisplay?.head ?? null;
+                        : visibleRows.map(({ entry, position, characterName, element, headSrc }) => {
                             const totalEntries = entry.totalEntries;
 
                             const weaponTopByWeaponId = new Map(
@@ -182,7 +201,7 @@ export const LeaderboardOverviewClient: React.FC<LeaderboardOverviewClientProps>
                                 className={`grid ${OVERVIEW_GRID} items-center gap-4 px-3 py-3 transition-colors odd:bg-background/30 even:bg-background-secondary/20 hover:bg-accent/8`}
                               >
                                 {/* # */}
-                                <div className="py-2 text-center text-text-primary/55">{rowIndex + 1}</div>
+                                <div className="py-2 text-center text-text-primary/55">{position}</div>
 
                                 {/* Character column */}
                                 <Link href={buildLeaderboardHref(entry.id, { track: entry.trackKey }, { defaultWeaponId, defaultTrack })} className="flex min-w-0 items-center gap-3">
@@ -333,6 +352,11 @@ export const LeaderboardOverviewClient: React.FC<LeaderboardOverviewClientProps>
                               </div>
                             );
                           })}
+                      {!showSkeleton && overview.length > 0 && visibleRows.length === 0 && (
+                        <div className="p-6 text-center text-sm text-text-primary/65">
+                          No characters match the current filters.
+                        </div>
+                      )}
                       {!showSkeleton && overview.length === 0 && (
                         <div className={`grid ${OVERVIEW_GRID} items-center gap-4 px-3 py-8 text-sm text-text-primary/45`}>
                           <div />
