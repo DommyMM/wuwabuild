@@ -14,6 +14,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
     {
+        date: '2026-12-31',
+        changes: [
+            {
+                kind: 'improved',
+                text: "Builds now show a player's current name everywhere, and searching an old name still finds them",
+            },
+        ],
+    },
+    {
         date: '2026-12-30',
         changes: [
             {
