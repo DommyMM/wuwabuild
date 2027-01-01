@@ -24,6 +24,10 @@ export const CHANGELOG: ChangelogEntry[] = [
                 kind: 'improved',
                 text: "Leaderboard list now shows each board's type under the character's name",
             },
+            {
+                kind: 'new',
+                text: 'Leaderboard list can now be filtered by character name or element',
+            },
         ],
     },
     {
