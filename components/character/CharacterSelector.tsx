@@ -7,6 +7,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { useSelectedCharacter } from '@/hooks/useSelectedCharacter';
 import { Modal } from '@/components/ui/Modal';
 import { OverflowMarquee } from '@/components/ui/OverflowMarquee';
+import { ElementIcon } from '@/components/ui/ElementIcon';
 import { Character, Element, findRoverVariant, getRoverGender } from '@/lib/character';
 import { ELEMENT_CHIP_ACTIVE, ELEMENT_BG } from '@/lib/elementVisuals';
 import { DISABLED_CHARACTER_IDS } from '@/lib/constants/disabledEntries';
@@ -176,13 +177,14 @@ export const CharacterSelector: React.FC<CharacterSelectorProps> = ({
             <button
               key={el}
               onClick={() => toggleElement(el)}
-              className={`rounded-md border px-3 py-1 text-sm font-medium transition-colors
+              className={`inline-flex items-center gap-0.5 rounded-md border px-3 py-1 text-sm font-medium transition-colors
                 ${elementFilter.has(el)
                   ? ELEMENT_CHIP_ACTIVE[el]
                   : 'border-border text-text-primary/50 hover:border-text-primary/30'
                 }
               `}
             >
+              <ElementIcon element={el} className="-my-0.5 -ml-1.5 h-6 w-6" />
               {el}
             </button>
           ))}

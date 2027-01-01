@@ -1,5 +1,17 @@
 import { Element } from './character';
 
+const ELEMENT_ICON_DIR = '/assets/UIResources/Common/Image/IconElementRound';
+
+/** White glyph per element, coloured by the matching `ELEMENT_ICON_FILTERS` entry. Rover has none. */
+export const ELEMENT_ICON: Record<string, string> = {
+  [Element.Aero]: `${ELEMENT_ICON_DIR}/T_IconElementWind1_UI.webp`,
+  [Element.Glacio]: `${ELEMENT_ICON_DIR}/T_IconElementIce1_UI.webp`,
+  [Element.Electro]: `${ELEMENT_ICON_DIR}/T_IconElementThunder1_UI.webp`,
+  [Element.Havoc]: `${ELEMENT_ICON_DIR}/T_IconElementDark1_UI.webp`,
+  [Element.Fusion]: `${ELEMENT_ICON_DIR}/T_IconElementFire1_UI.webp`,
+  [Element.Spectro]: `${ELEMENT_ICON_DIR}/T_IconElementLight1_UI.webp`,
+};
+
 export const ELEMENT_ICON_FILTERS: Record<string, string> = {
   'Aero DMG':
     'brightness(0) saturate(100%) invert(81%) sepia(40%) saturate(904%) hue-rotate(93deg) brightness(104%) contrast(103%)',
