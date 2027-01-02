@@ -14,6 +14,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
     {
+        date: '2027-01-01',
+        changes: [
+            {
+                kind: 'fixed',
+                text: 'Better set detection and fixed all affected builds',
+            },
+        ],
+    },
+    {
         date: '2026-12-31',
         changes: [
             {
